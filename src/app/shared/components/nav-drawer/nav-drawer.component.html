@@ -1,9 +1,10 @@
 <!-- Overlay -->
-<div
-  class="drawer-overlay"
-  *ngIf="drawerService.isOpen()"
-  (click)="drawerService.close()">
-</div>
+@if (drawerService.isOpen()) {
+  <div
+    class="drawer-overlay"
+    (click)="drawerService.close()">
+  </div>
+}
 
 <!-- Drawer Panel -->
 <div class="nav-drawer" [class.open]="drawerService.isOpen()" aria-label="Navigation drawer">
@@ -12,10 +13,10 @@
   <div class="drawer-header">
     <div class="drawer-logo" (click)="navigateHome()">
       <svg viewBox="0 0 40 40" class="drawer-logo-icon">
-        <rect x="2" y="2" width="14" height="14" rx="2" fill="#0ea5e9" opacity="0.8"/>
-        <rect x="18" y="2" width="20" height="20" rx="2" fill="#0ea5e9" opacity="0.6"/>
-        <rect x="2" y="18" width="20" height="20" rx="2" fill="#0ea5e9" opacity="0.9"/>
-        <rect x="24" y="24" width="14" height="14" rx="2" fill="#0ea5e9"/>
+        <rect x="2" y="2" width="14" height="14" rx="2" fill="currentColor" opacity="0.8"/>
+        <rect x="18" y="2" width="20" height="20" rx="2" fill="currentColor" opacity="0.6"/>
+        <rect x="2" y="18" width="20" height="20" rx="2" fill="currentColor" opacity="0.9"/>
+        <rect x="24" y="24" width="14" height="14" rx="2" fill="currentColor"/>
       </svg>
       <span>More</span>
     </div>
@@ -44,69 +45,75 @@
 
     <!-- Role-filtered sections -->
     <div class="drawer-sections">
-      <div *ngFor="let section of visibleSections" class="drawer-section">
+      @for (section of visibleSections; track section.id) {
+        <div class="drawer-section">
 
-        <!-- Section Header -->
-        <button
-          class="section-header"
-          [class.active]="isSectionActive(section)"
-          [class.direct-link]="section.directRoute"
-          (click)="toggleSection(section)">
-          <span class="section-label">{{ section.label }}</span>
-          <svg
-            *ngIf="!section.directRoute"
-            class="section-chevron"
-            [class.expanded]="isSectionExpanded(section)"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2">
-            <path d="M6 9l6 6 6-6"/>
-          </svg>
-        </button>
+          <!-- Section Header -->
+          <button
+            class="section-header"
+            [class.active]="isSectionActive(section)"
+            [class.direct-link]="section.directRoute"
+            (click)="toggleSection(section)">
+            <span class="section-label">{{ section.label }}</span>
+            @if (!section.directRoute) {
+              <svg
+                class="section-chevron"
+                [class.expanded]="isSectionExpanded(section)"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2">
+                <path d="M6 9l6 6 6-6"/>
+              </svg>
+            }
+          </button>
 
-        <!-- Children -->
-        <div *ngIf="!section.directRoute" class="section-children" [class.expanded]="isSectionExpanded(section)">
-          <ng-container *ngFor="let child of section.children">
-            <div class="child-group" *ngIf="child.subchildren && child.subchildren.length > 0; else simpleChild">
-              <button
-                class="child-link child-link--group"
-                [class.active]="isChildGroupActive(child)"
-                (click)="toggleChildGroup(section, child)">
-                <span>{{ child.label }}</span>
-                <svg
-                  class="section-chevron"
-                  [class.expanded]="isChildGroupExpanded(section, child)"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2">
-                  <path d="M6 9l6 6 6-6"/>
-                </svg>
-              </button>
-              <div class="section-children section-children--nested" [class.expanded]="isChildGroupExpanded(section, child)">
-                <button
-                  *ngFor="let subchild of child.subchildren"
-                  class="child-link child-link--nested"
-                  [class.active]="isChildActive(subchild)"
-                  (click)="navigateTo(subchild.route)">
-                  {{ subchild.label }}
-                </button>
-              </div>
+          <!-- Children -->
+          @if (!section.directRoute) {
+            <div class="section-children" [class.expanded]="isSectionExpanded(section)">
+              @for (child of section.children; track child.route) {
+                @if (child.subchildren && child.subchildren.length > 0) {
+                  <div class="child-group">
+                    <button
+                      class="child-link child-link--group"
+                      [class.active]="isChildGroupActive(child)"
+                      (click)="toggleChildGroup(section, child)">
+                      <span>{{ child.label }}</span>
+                      <svg
+                        class="section-chevron"
+                        [class.expanded]="isChildGroupExpanded(section, child)"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M6 9l6 6 6-6"/>
+                      </svg>
+                    </button>
+                    <div class="section-children section-children--nested" [class.expanded]="isChildGroupExpanded(section, child)">
+                      @for (subchild of child.subchildren; track subchild.route) {
+                        <button
+                          class="child-link child-link--nested"
+                          [class.active]="isChildActive(subchild)"
+                          (click)="navigateTo(subchild.route)">
+                          {{ subchild.label }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <button
+                    class="child-link"
+                    [class.active]="isChildActive(child)"
+                    (click)="navigateTo(child.route)">
+                    {{ child.label }}
+                  </button>
+                }
+              }
             </div>
+          }
 
-            <ng-template #simpleChild>
-              <button
-                class="child-link"
-                [class.active]="isChildActive(child)"
-                (click)="navigateTo(child.route)">
-                {{ child.label }}
-              </button>
-            </ng-template>
-          </ng-container>
         </div>
-
-      </div>
+      }
     </div>
   </div>
 

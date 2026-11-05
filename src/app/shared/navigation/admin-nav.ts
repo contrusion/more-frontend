@@ -1,4 +1,4 @@
-export type AdminNavIcon = 'companies' | 'challenges' | 'ml-data' | 'ml-prompt' | 'ml-review' | 'events';
+export type AdminNavIcon = 'companies' | 'challenges' | 'ml-data' | 'ml-classification' | 'ml-extraction' | 'ml-review' | 'events';
 
 export interface AdminNavLink {
   /** Label shown in the navigation drawer. */
@@ -7,6 +7,8 @@ export interface AdminNavLink {
   railLabel: string;
   route: string;
   icon: AdminNavIcon;
+  /** Drawer grouping for ML configuration workflows. */
+  group?: { label: 'Classification' | 'Data extraction'; route: string };
 }
 
 export const ML_UNKNOWN_REVIEW_ROUTE = '/admin/ml-unknown-review';
@@ -22,7 +24,9 @@ export const ADMIN_PLATFORM_OPERATIONS_LINKS: readonly AdminNavLink[] = [
   { label: 'Companies', railLabel: 'Companies', route: '/admin/companies', icon: 'companies' },
   { label: 'Challenges', railLabel: 'Challenges', route: '/admin/challenges', icon: 'challenges' },
   { label: 'Outreach ML Export', railLabel: 'ML Data', route: '/admin/outreach-ml', icon: 'ml-data' },
-  { label: 'ML Prompt', railLabel: 'Prompt', route: '/admin/ml-prompt', icon: 'ml-prompt' },
+  { label: 'Email Classification', railLabel: 'Email Class', route: '/admin/ml/classification/email', icon: 'ml-classification', group: { label: 'Classification', route: '/admin/ml/classification' } },
+  { label: 'Job Spec Extraction', railLabel: 'Job Spec', route: '/admin/ml/extraction/job-spec', icon: 'ml-extraction', group: { label: 'Data extraction', route: '/admin/ml/extraction' } },
+  { label: 'Opportunity Email Extraction', railLabel: 'Opportunity', route: '/admin/ml/extraction/opportunity-email', icon: 'ml-extraction', group: { label: 'Data extraction', route: '/admin/ml/extraction' } },
   { label: 'ML Review', railLabel: 'Review', route: ML_UNKNOWN_REVIEW_ROUTE, icon: 'ml-review' },
   { label: 'Interaction Events', railLabel: 'Events', route: '/interactions/events', icon: 'events' }
 ];

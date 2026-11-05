@@ -47,7 +47,7 @@
   right: 50%;
   width: 100%;
   height: var(--stage-line-height);
-  background: var(--color-border-strong);
+  background: var(--timeline-tone, var(--color-border-strong));
   z-index: 0;
 }
 

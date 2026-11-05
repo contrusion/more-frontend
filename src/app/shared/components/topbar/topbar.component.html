@@ -15,39 +15,41 @@
     <div class="topbar-left">
       <div class="logo" (click)="navigateTo('/home')">
         <svg viewBox="0 0 40 40" class="logo-icon">
-          <rect x="2" y="2" width="14" height="14" rx="2" fill="#0ea5e9" opacity="0.8"/>
-          <rect x="18" y="2" width="20" height="20" rx="2" fill="#0ea5e9" opacity="0.6"/>
-          <rect x="2" y="18" width="20" height="20" rx="2" fill="#0ea5e9" opacity="0.9"/>
-          <rect x="24" y="24" width="14" height="14" rx="2" fill="#0ea5e9"/>
+          <rect x="2" y="2" width="14" height="14" rx="2" fill="currentColor" opacity="0.8"/>
+          <rect x="18" y="2" width="20" height="20" rx="2" fill="currentColor" opacity="0.6"/>
+          <rect x="2" y="18" width="20" height="20" rx="2" fill="currentColor" opacity="0.9"/>
+          <rect x="24" y="24" width="14" height="14" rx="2" fill="currentColor"/>
         </svg>
         <span class="logo-text">More</span>
       </div>
 
-      <div class="breadcrumbs" *ngIf="breadcrumbs.length > 0">
-        <svg class="breadcrumb-separator" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M9 18l6-6-6-6"/>
-        </svg>
-        <ng-container *ngFor="let breadcrumb of breadcrumbs; let last = last">
-          <a 
-            *ngIf="!last" 
-            [routerLink]="breadcrumb.url" 
-            class="breadcrumb-link">
-            {{ breadcrumb.label }}
-          </a>
-          <span *ngIf="last" class="breadcrumb-current">
-            {{ breadcrumb.label }}
-          </span>
-          <svg 
-            *ngIf="!last" 
-            class="breadcrumb-separator" 
-            viewBox="0 0 24 24" 
-            fill="none" 
-            stroke="currentColor" 
-            stroke-width="2">
-            <path d="M9 18l6-6-6-6"/>
-          </svg>
-        </ng-container>
-      </div>
+      @if (breadcrumbs.length > 0) {
+        <div class="breadcrumbs">
+          @for (breadcrumb of breadcrumbs; track breadcrumb.url + '-' + breadcrumb.label; let last = $last) {
+            @if (!last) {
+              <a
+                [routerLink]="breadcrumb.url"
+                class="breadcrumb-link">
+                {{ breadcrumb.label }}
+              </a>
+            } @else {
+              <span class="breadcrumb-current" aria-current="page">
+                {{ breadcrumb.label }}
+              </span>
+            }
+            @if (!last) {
+              <svg
+                class="breadcrumb-separator"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2">
+                <path d="M9 18l6-6-6-6"/>
+              </svg>
+            }
+          }
+        </div>
+      }
     </div>
 
     <!-- Right Section: Notifications & Profile -->
@@ -70,50 +72,55 @@
         </button>
 
         <!-- Toast Notification -->
-        <div class="digest-toast" *ngIf="showDigestToast">
-          <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
-            <path d="M12 2L13.5 6.5L18 8L13.5 9.5L12 14L10.5 9.5L6 8L10.5 6.5L12 2Z"/>
-            <path d="M19 11L19.75 13.25L22 14L19.75 14.75L19 17L18.25 14.75L16 14L18.25 13.25L19 11Z"/>
-          </svg>
-          <span>Daily Digest</span>
-        </div>
+        @if (showDigestToast) {
+          <div class="digest-toast">
+            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none">
+              <path d="M12 2L13.5 6.5L18 8L13.5 9.5L12 14L10.5 9.5L6 8L10.5 6.5L12 2Z"/>
+              <path d="M19 11L19.75 13.25L22 14L19.75 14.75L19 17L18.25 14.75L16 14L18.25 13.25L19 11Z"/>
+            </svg>
+            <span>Daily Digest</span>
+          </div>
+        }
 
-        <div class="dropdown-menu digest-menu" *ngIf="isDigestOpen && dailyDigest">
-          <div class="dropdown-header">
-            <h3>{{ dailyDigest.greeting }}</h3>
-            <p class="digest-date">{{ dailyDigest.date | date:'medium' }}</p>
+        @if (isDigestOpen && dailyDigest) {
+          <div class="dropdown-menu digest-menu">
+            <div class="dropdown-header">
+              <h3>{{ dailyDigest.greeting }}</h3>
+              <p class="digest-date">{{ dailyDigest.date | date:'medium' }}</p>
+            </div>
+
+            <div class="digest-stats">
+              <div class="stat-item">
+                <span class="stat-value">{{ dailyDigest.stats.activeConversations }}</span>
+                <span class="stat-label">Active</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-value">{{ dailyDigest.stats.interviewsScheduled }}</span>
+                <span class="stat-label">Interviews</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-value">{{ dailyDigest.stats.needsAttention }}</span>
+                <span class="stat-label">Attention</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-value">{{ dailyDigest.stats.newThisWeek }}</span>
+                <span class="stat-label">New</span>
+              </div>
+            </div>
+
+            <div class="dropdown-body">
+              @for (insight of dailyDigest.insights; track insight.message + '-' + insight.type) {
+                <div
+                  class="digest-insight"
+                  [ngClass]="insight.type"
+                  (click)="navigateToDigest(insight)">
+                  <span class="insight-icon">{{ insight.icon }}</span>
+                  <span class="insight-message">{{ insight.message }}</span>
+                </div>
+              }
+            </div>
           </div>
-          
-          <div class="digest-stats">
-            <div class="stat-item">
-              <span class="stat-value">{{ dailyDigest.stats.activeConversations }}</span>
-              <span class="stat-label">Active</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-value">{{ dailyDigest.stats.interviewsScheduled }}</span>
-              <span class="stat-label">Interviews</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-value">{{ dailyDigest.stats.needsAttention }}</span>
-              <span class="stat-label">Attention</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-value">{{ dailyDigest.stats.newThisWeek }}</span>
-              <span class="stat-label">New</span>
-            </div>
-          </div>
-          
-          <div class="dropdown-body">
-            <div 
-              *ngFor="let insight of dailyDigest.insights" 
-              class="digest-insight"
-              [ngClass]="insight.type"
-              (click)="navigateToDigest(insight)">
-              <span class="insight-icon">{{ insight.icon }}</span>
-              <span class="insight-message">{{ insight.message }}</span>
-            </div>
-          </div>
-        </div>
+        }
       </div>
       
       <!-- Notifications -->
@@ -127,23 +134,27 @@
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
             <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
           </svg>
-          <span *ngIf="notificationCount > 0" class="notification-badge">{{ notificationCount }}</span>
+          @if (notificationCount > 0) {
+            <span class="notification-badge">{{ notificationCount }}</span>
+          }
         </button>
 
-        <div class="dropdown-menu notifications-menu" *ngIf="isNotificationsOpen">
-          <div class="dropdown-header">
-            <h3>Notifications</h3>
-          </div>
-          <div class="dropdown-body">
-            <div class="empty-state">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-              </svg>
-              <p>No new notifications</p>
+        @if (isNotificationsOpen) {
+          <div class="dropdown-menu notifications-menu">
+            <div class="dropdown-header">
+              <h3>Notifications</h3>
+            </div>
+            <div class="dropdown-body">
+              <div class="empty-state">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                <p>No new notifications</p>
+              </div>
             </div>
           </div>
-        </div>
+        }
       </div>
 
       <!-- Profile Dropdown -->
@@ -158,72 +169,79 @@
           </div>
           <div class="profile-info">
             <span class="profile-name">{{ userName }}</span>
-            <span class="profile-role" *ngIf="userRoles.length > 0">{{ userRoles[0] }}</span>
+            @if (userRoles.length > 0) {
+              <span class="profile-role">{{ userRoles[0] }}</span>
+            }
           </div>
           <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M6 9l6 6 6-6"/>
           </svg>
         </button>
 
-        <div class="dropdown-menu profile-menu" *ngIf="isProfileMenuOpen">
-          <div class="dropdown-header">
-            <div class="menu-avatar">{{ getUserInitials() }}</div>
-            <div class="menu-user-info">
-              <p class="menu-user-name">{{ userName }}</p>
-              <p class="menu-user-email">{{ userEmail }}</p>
+        @if (isProfileMenuOpen) {
+          <div class="dropdown-menu profile-menu">
+            <div class="dropdown-header">
+              <div class="menu-avatar">{{ getUserInitials() }}</div>
+              <div class="menu-user-info">
+                <p class="menu-user-name">{{ userName }}</p>
+                <p class="menu-user-email">{{ userEmail }}</p>
+              </div>
+            </div>
+
+            <div class="dropdown-divider"></div>
+
+            <div class="dropdown-body">
+              <button class="dropdown-item" (click)="goToProfile()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+                <span>My Profile</span>
+              </button>
+
+              <button class="dropdown-item" (click)="goToSettings()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M12 1v6m0 6v6M5.64 5.64l4.24 4.24m4.24 4.24l4.24 4.24M1 12h6m6 0h6M5.64 18.36l4.24-4.24m4.24-4.24l4.24-4.24"/>
+                </svg>
+                <span>Settings</span>
+              </button>
+
+              @if (isAdmin()) {
+                <button class="dropdown-item admin-item" (click)="goToAdmin()">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                    <path d="M2 17l10 5 10-5"/>
+                    <path d="M2 12l10 5 10-5"/>
+                  </svg>
+                  <span>Admin Panel</span>
+                </button>
+              }
+            </div>
+
+            <div class="dropdown-divider"></div>
+
+            <div class="dropdown-footer">
+              <button class="dropdown-item logout-item" (click)="logout()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span>Logout</span>
+              </button>
             </div>
           </div>
-          
-          <div class="dropdown-divider"></div>
-          
-          <div class="dropdown-body">
-            <button class="dropdown-item" (click)="goToProfile()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-              </svg>
-              <span>My Profile</span>
-            </button>
-            
-            <button class="dropdown-item" (click)="goToSettings()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="3"/>
-                <path d="M12 1v6m0 6v6M5.64 5.64l4.24 4.24m4.24 4.24l4.24 4.24M1 12h6m6 0h6M5.64 18.36l4.24-4.24m4.24-4.24l4.24-4.24"/>
-              </svg>
-              <span>Settings</span>
-            </button>
-            
-            <button class="dropdown-item admin-item" (click)="goToAdmin()" *ngIf="isAdmin()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-                <path d="M2 17l10 5 10-5"/>
-                <path d="M2 12l10 5 10-5"/>
-              </svg>
-              <span>Admin Panel</span>
-            </button>
-          </div>
-          
-          <div class="dropdown-divider"></div>
-          
-          <div class="dropdown-footer">
-            <button class="dropdown-item logout-item" (click)="logout()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-                <polyline points="16 17 21 12 16 7"/>
-                <line x1="21" y1="12" x2="9" y2="12"/>
-              </svg>
-              <span>Logout</span>
-            </button>
-          </div>
-        </div>
+        }
       </div>
     </div>
   </div>
 </nav>
 
 <!-- Click overlay to close dropdowns -->
-<div 
-  class="dropdown-overlay" 
-  *ngIf="isProfileMenuOpen || isNotificationsOpen || isDigestOpen"
-  (click)="closeMenus()">
-</div>
+@if (isProfileMenuOpen || isNotificationsOpen || isDigestOpen) {
+  <div
+    class="dropdown-overlay"
+    (click)="closeMenus()">
+  </div>
+}

@@ -113,6 +113,7 @@
 
             <ng-template matExpansionPanelContent>
             <div class="candidate-insights accordion-expanded-view" *ngIf="thread as currentThread">
+              @let jobSpecAnalysis = getJobSpecAnalysis(currentThread.id);
               <div class="insight-header">
                 <div class="insight-header-stage">
                   @let activityTimeline = getActivityTimeline(currentThread);
@@ -121,45 +122,216 @@
                   </div>
 
                   <div class="insight-header-main">
-                    <span class="eyebrow">Opportunity overview</span>
-                    <h4>{{ getOpportunityHeading(currentThread) }}</h4>
-                    <a
-                      *ngIf="getCompanyWebsiteUrl(currentThread) as companyWebsite"
-                      class="company-link"
-                      [href]="companyWebsite"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Visit company website
-                    </a>
-                    <ul class="related-opportunities" *ngIf="getAdditionalOpportunityLabels(currentThread).length > 0">
-                      <li *ngFor="let opportunityLabel of getAdditionalOpportunityLabels(currentThread)">
-                        {{ opportunityLabel }}
-                      </li>
-                    </ul>
+                    <div class="opportunity-overview-layout">
+                      <div class="opportunity-overview-main">
+                        <span class="eyebrow">Opportunity overview</span>
+                        <h4>{{ getOpportunityHeading(currentThread) }}</h4>
+                        <a
+                          *ngIf="getCompanyWebsiteUrl(currentThread) as companyWebsite"
+                          class="company-link"
+                          [href]="companyWebsite"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Visit company website
+                        </a>
+                        <ul class="related-opportunities" *ngIf="getAdditionalOpportunityLabels(currentThread).length > 0">
+                          <li *ngFor="let opportunityLabel of getAdditionalOpportunityLabels(currentThread)">
+                            {{ opportunityLabel }}
+                          </li>
+                        </ul>
 
-                    <dl class="fit-check" aria-label="Fit check">
-                      @for (row of getFitRows(currentThread); track row.label) {
-                        <div class="fit-check-row">
-                          <dt>{{ row.label }}</dt>
-                          <dd class="fit-check-detail">{{ row.detail ?? 'Not stated yet' }}</dd>
-                          <dd class="fit-check-status" [ngClass]="'tone-' + row.tone">{{ row.status }}</dd>
+                        <dl class="fit-check" aria-label="Fit check">
+                          @for (row of getFitRows(currentThread); track row.label) {
+                            <div class="fit-check-row">
+                              <dt>{{ row.label }}</dt>
+                              <dd class="fit-check-detail">{{ row.detail ?? 'Not stated yet' }}</dd>
+                              <dd class="fit-check-status" [ngClass]="'tone-' + row.tone">{{ row.status }}</dd>
+                            </div>
+                          }
+                        </dl>
+
+                        @let dealBreakers = getDealBreakerLabels(currentThread);
+                        @if (dealBreakers.length > 0) {
+                          <div class="deal-breakers">
+                            <span class="meta-label">Deal breakers ({{ dealBreakers.length }})</span>
+                            <ul class="deal-breaker-list">
+                              @for (dealBreaker of dealBreakers; track dealBreaker) {
+                                <li>{{ dealBreaker }}</li>
+                              }
+                            </ul>
+                          </div>
+                        }
+                      </div>
+
+                      <aside class="opportunity-overview-aside" aria-label="Quick summary and signals">
+                        <div class="opportunity-actions-card">
+                          <span class="meta-label">Quick actions</span>
+                          <div class="opportunity-actions">
+                            <button type="button" class="secondary-opportunity-action">Inquire</button>
+                            <button type="button" class="primary-opportunity-action">Schedule call</button>
+                          </div>
+                        </div>
+
+                        <div class="opportunity-summary-card">
+                          <div class="opportunity-summary-card__head">
+                            <span class="meta-label">Quick summary</span>
+                            <span class="summary-pill">Strong fit</span>
+                          </div>
+                          <div class="quick-summary-grid">
+                            <div>
+                              <span class="summary-label">Match</span>
+                              <strong>82%</strong>
+                            </div>
+                            <div>
+                              <span class="summary-label">Gaps</span>
+                              <strong>3</strong>
+                            </div>
+                            <div>
+                              <span class="summary-label">Prep</span>
+                              <strong>2</strong>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="summary-chart-card">
+                          <div class="summary-chart-card__head">
+                            <span class="meta-label">Signals</span>
+                          </div>
+                          <div class="mini-fit-chart" aria-label="Quick fit signals">
+                            <span style="height: 52%"></span>
+                            <span style="height: 62%"></span>
+                            <span style="height: 58%"></span>
+                            <span style="height: 84%"></span>
+                            <span style="height: 92%"></span>
+                            <span style="height: 74%"></span>
+                          </div>
+                        </div>
+                      </aside>
+                    </div>
+
+                    <section class="job-spec-analysis" aria-label="Job specification analysis">
+                      <div class="job-spec-heading">
+                        <div>
+                          <span class="meta-label">Job specification</span>
+                          @if (jobSpecAnalysis?.status !== 'DONE' || !jobSpecAnalysis?.result) {
+                            <p>Upload a PDF, DOCX, or TXT file (up to 10 MB) for a structured, evidence-backed read.</p>
+                          }
+                        </div>
+                        @if (jobSpecAnalysis?.status !== 'DONE' || !jobSpecAnalysis?.result) {
+                          <p-fileupload
+                            mode="basic"
+                            name="jobSpec"
+                            accept=".pdf,.docx,.txt"
+                            [maxFileSize]="10485760"
+                            [auto]="true"
+                            [customUpload]="true"
+                            [disabled]="jobSpecUploadIds.has(currentThread.id)"
+                            chooseLabel="Choose job spec"
+                            (uploadHandler)="uploadJobSpec($event, currentThread.id)"
+                          />
+                        }
+                      </div>
+
+                      @if (jobSpecUploadIds.has(currentThread.id)) {
+                        <p class="job-spec-state" role="status">Uploading job spec…</p>
+                      } @else if (jobSpecLoadingIds.has(currentThread.id)) {
+                        <p class="job-spec-state" role="status">Checking job spec analysis…</p>
+                      } @else if (jobSpecAnalysis?.status === 'PENDING') {
+                        @if (jobSpecTimedOutIds.has(currentThread.id)) {
+                          <div class="job-spec-feedback" role="status">
+                            <span>Analysis is taking longer than expected.</span>
+                            <button mat-button type="button" (click)="refreshJobSpecStatus(currentThread.id)">Refresh status</button>
+                          </div>
+                        } @else {
+                          <p class="job-spec-state" role="status">Job spec is being analyzed. You can keep using this page.</p>
+                        }
+                      } @else if (jobSpecAnalysis?.status === 'FAILED') {
+                        <div class="job-spec-feedback job-spec-error" role="alert">
+                          <span>{{ getJobSpecFailureMessage(jobSpecAnalysis?.failureReason ?? null) }}</span>
+                          @if (jobSpecAnalysis?.failureReason === 'PROCESSING_INTERRUPTED') {
+                            <button mat-button type="button" (click)="refreshJobSpecStatus(currentThread.id)">Refresh status</button>
+                          }
+                        </div>
+                      } @else if (jobSpecAnalysis?.status === 'DONE') {
+                        <div class="job-spec-result">
+                          @let jobSpecFit = getJobSpecFit(currentThread.id);
+                          @if (jobSpecAnalysis?.result; as jobSpecResult) {
+                            <app-job-spec-brief
+                              #jobSpecBrief
+                              [result]="jobSpecFit?.result ?? jobSpecResult"
+                              [matches]="jobSpecFit?.matches ?? {}"
+                              [editable]="!!jobSpecFit"
+                              [verdict]="jobSpecFit?.verdict ?? null"
+                              [gaps]="jobSpecFit?.gaps ?? []"
+                              [interviewTips]="jobSpecFit?.interviewTips ?? []"
+                              [reviewed]="jobSpecFit?.reviewed ?? false"
+                              (factAction)="handleJobSpecFactAction(currentThread.id, $event)"
+                            >
+                              <span briefHint>
+                                Upload a PDF, DOCX, or TXT file (up to 10 MB) for a structured, evidence-backed read.
+                                @if (jobSpecFit?.reviewed) {
+                                  You reviewed this job spec. Your corrections are saved privately.
+                                } @else {
+                                  AI-read, please check. Confirm the evidence before relying on a detail.
+                                }
+                              </span>
+                              <div briefActions class="job-spec-upload-action">
+                                <p-fileupload
+                                  mode="basic"
+                                  name="jobSpec"
+                                  accept=".pdf,.docx,.txt"
+                                  [maxFileSize]="10485760"
+                                  [auto]="true"
+                                  [customUpload]="true"
+                                  [disabled]="jobSpecUploadIds.has(currentThread.id)"
+                                  chooseLabel="Choose job spec"
+                                  (uploadHandler)="uploadJobSpec($event, currentThread.id)"
+                                />
+                              </div>
+                              <button briefSecondaryAction mat-button type="button" class="remove-spec-action" (click)="removeJobSpec(currentThread.id)">Remove analyzed spec</button>
+                            </app-job-spec-brief>
+
+                            <div class="job-spec-review-actions">
+                              <button mat-button type="button" class="review-spec-action" (click)="openCurrentJobSpecReviewModal(currentThread.id)">
+                                <mat-icon aria-hidden="true">visibility</mat-icon>
+                                <span>Review fit</span>
+                              </button>
+                              <button mat-flat-button type="button" class="accept-spec-action" (click)="handleJobSpecFactAction(currentThread.id, { action: 'confirm' })">
+                                <mat-icon aria-hidden="true">check_circle</mat-icon>
+                                <span>Accept spec</span>
+                              </button>
+                              <button mat-button type="button" class="reject-spec-action" (click)="removeJobSpec(currentThread.id)">
+                                <mat-icon aria-hidden="true">cancel</mat-icon>
+                                <span>Reject spec</span>
+                              </button>
+                            </div>
+
+                            @if (!jobSpecFit?.verdict || jobSpecResult.facts.length === 0) {
+                              <button mat-button type="button" (click)="removeJobSpec(currentThread.id)">Remove analyzed spec</button>
+                            }
+                          }
+                          @if (jobSpecFitLoadingIds.has(currentThread.id)) {
+                            <p class="job-spec-state" role="status">Comparing the spec with your Living CV…</p>
+                          }
+                          @if (jobSpecFitErrorByInteraction.has(currentThread.id)) {
+                            <div class="job-spec-feedback job-spec-error" role="alert">
+                              <span>{{ jobSpecFitErrorByInteraction.get(currentThread.id) }}</span>
+                              <button mat-button type="button" (click)="refreshJobSpecStatus(currentThread.id)">Try again</button>
+                            </div>
+                          }
+                        </div>
+                      } @else if (!jobSpecErrorByInteraction.has(currentThread.id)) {
+                        <p class="job-spec-state">No job spec analyzed yet. The document is processed in memory; only derived facts and short evidence snippets are retained.</p>
+                      }
+
+                      @if (jobSpecErrorByInteraction.has(currentThread.id)) {
+                        <div class="job-spec-feedback job-spec-error" role="alert">
+                          <span>{{ jobSpecErrorByInteraction.get(currentThread.id) }}</span>
+                          <button mat-button type="button" (click)="refreshJobSpecStatus(currentThread.id)">Try again</button>
                         </div>
                       }
-                    </dl>
-
-                    @let dealBreakers = getDealBreakerLabels(currentThread);
-                    @if (dealBreakers.length > 0) {
-                      <div class="deal-breakers">
-                        <span class="meta-label">Deal breakers ({{ dealBreakers.length }})</span>
-                        <ul class="deal-breaker-list">
-                          @for (dealBreaker of dealBreakers; track dealBreaker) {
-                            <li>{{ dealBreaker }}</li>
-                          }
-                        </ul>
-                      </div>
-                    }
-                    <p class="us12-foundation-note">US-I12 foundation: this block expands with attachment-driven job spec fit intelligence.</p>
+                    </section>
                   </div>
 
                   @let candidateNotes = getCandidateNotes(currentThread);

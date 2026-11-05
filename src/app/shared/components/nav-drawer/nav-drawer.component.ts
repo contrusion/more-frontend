@@ -31,6 +31,32 @@ const getInteractionsSectionChildren = (authService: AuthService): NavChild[] =>
   return getInteractionsNavLinksForRole(role).map(link => ({ ...link }));
 };
 
+const getAdminSectionChildren = (): NavChild[] => {
+  const children: NavChild[] = [];
+  for (const link of ADMIN_PLATFORM_OPERATIONS_LINKS) {
+    if (!link.group) {
+      children.push({ label: link.label, route: link.route });
+      continue;
+    }
+
+    let group = children.find(child => child.label === link.group?.label);
+    if (!group) {
+      group = { label: link.group.label, route: link.group.route, subchildren: [] };
+      children.push(group);
+    }
+    group.subchildren?.push({ label: link.label, route: link.route });
+  }
+  return children;
+};
+
+const filterEnabledRoutes = (children: NavChild[], isEnabled: (route: string) => boolean): NavChild[] =>
+  children
+    .map(child => ({
+      ...child,
+      subchildren: child.subchildren?.filter(subchild => isEnabled(subchild.route))
+    }))
+    .filter(child => child.subchildren ? child.subchildren.length > 0 : isEnabled(child.route));
+
 const getSectionPrefixes = (section: NavSection): string[] => section.routePrefixes ?? [section.routePrefix];
 
 const getAllSections = (authService: AuthService): NavSection[] => [
@@ -108,7 +134,7 @@ const getAllSections = (authService: AuthService): NavSection[] => [
     requiredRoles: ['MO_ADMIN'],
     routePrefix: '/admin/companies',
     routePrefixes: ADMIN_PLATFORM_OPERATIONS_LINKS.map(link => link.route),
-    children: ADMIN_PLATFORM_OPERATIONS_LINKS.map(link => ({ label: link.label, route: link.route }))
+    children: getAdminSectionChildren()
   }
 ];
 
@@ -147,7 +173,7 @@ export class NavDrawerComponent implements OnInit, OnDestroy {
           .map(section => ({
             ...section,
             label: section.id === 'interactions' ? this.getInteractionsSectionLabel() : section.label,
-            children: section.children.filter(child => this.isFeatureRouteEnabled(child.route))
+            children: filterEnabledRoutes(section.children, route => this.isFeatureRouteEnabled(route))
           }))
           .filter(section => section.directRoute || section.children.length > 0);
         this.expandActiveSection();

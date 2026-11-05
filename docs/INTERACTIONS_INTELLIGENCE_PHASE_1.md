@@ -11,6 +11,8 @@ Related next-phase document:
 ## 2. Scope
 Current implementation status:
 - Candidate-only accordion detail layout is active in the Interactions candidate view. It uses Angular Material `mat-accordion` / `mat-expansion-panel` (the same component and styling as the recruiter Candidate Pool "View CV" work-detail panels); each expanded panel renders that thread's detailed insight content lazily.
+- Legacy job-spec analyses (stored before facts carried stable ids and before categories were persisted) are repaired on read by `JobSpecCategoryMetadataService`: it reconstructs categories from the current definitions and assigns each fact the same deterministic id grounding would produce. Without that backfill the fit overlay, which keys facts by id, collapsed every legacy fact into one.
+- US-I12a implementation is complete: candidate uploads are scoped to the interaction's current primary opportunity because the current event-derived opportunity model has no stable opportunity ID. The API retains only hashes, status and derived structured facts/evidence; uploaded document bytes and parsed text remain in memory. Job-spec prompt instructions and categories are now edited and published by admins as versioned extraction configuration; the analysis records the active prompt/schema version and reuse keys include it. Published extraction config is loaded at API startup, so a restart is required to activate a published change.
 - Accordion header now shows `Recruiting for a {position}` beside the status message, with the deal-breaker count when present. The client company is intentionally omitted: `thread.companyName` currently holds the recruiter's company (agency), not the client being recruited for.
 - Admin timeline remains the baseline view and is not regressed by the candidate-only redesign.
 
@@ -776,7 +778,7 @@ Acceptance Criteria:
 - Single-opportunity threads look and behave exactly as they do after US-I10.
 - When a later email adds, changes, or withdraws one opportunity, only that opportunity updates.
 
-Open questions (not yet decided):
+Decisions and open questions:
 - Is stage tracking per thread or per opportunity?
 - How are candidate replies attributed to a specific opportunity?
 - Does the right panel need an opportunity selector?
@@ -801,12 +803,24 @@ This story is delivered as four stories that share one analysis pipeline. They d
 | US-I12b | Profile fit: deterministic matching, gaps, interview tips, fit verdict, and candidate correction of the extracted spec |
 | US-I12c | Gmail attachments: job specs attached to recruiter emails run through the same pipeline automatically |
 | US-I12d | Living CV "Weaknesses and focus areas", aggregated from the candidate's interactions (does not need a spec to be uploaded) |
+| US-I12e | Stand-alone job spec analysis outside interactions: upload any spec, compare it to the candidate profile, and generate a personal learning path for weak points |
+| US-I12f | Placeholder action to launch the improvement-plan flow from a weak point, without executing any behavior yet |
 
-The aim is intelligence, not document storage. In none of the stories is the document or its text stored: the file is read in memory, and only derived data is kept.
+#### Current status assessment for the remaining implementation work (as of 2026-11-04)
 
-##### Shared design (US-I12a to US-I12c)
+This is the remaining slice after the core pipeline design and the canonical profile-fit contract are established. The architecture is clear; the primary gap is turning that design into the end-to-end candidate experience and persistence model.
 
-**Data classification.** Job specs are mostly generic role facts (skills, years, seniority, responsibilities, stack), which are not personal information. The real exposure is elsewhere: the link between a candidate and the roles they pursue (covered by owner-only access), incidental personal data such as recruiter names or phone numbers in headers and footers, wrong documents (for example a CV), and cross-border transfer (avoided by keeping the model local). Recruiter email bodies are already stored in `interaction_events.message_body`, so this story deliberately stores less than that.
+| Story | Current state | Remaining work | Rough effort |
+|---|---|---|---|
+| US-I12a | Foundation design is largely defined: safe parse, redaction, model extraction, validation, grounding, `job_spec_analysis` status row, and polling contract are specified. The manual upload path is not yet implemented end-to-end. | Complete the upload endpoint, queue/worker lifecycle, PENDING/DONE/FAILED states, stale retry handling, candidate-only ownership checks, and the UI states for analyzing / failed / unreadable / retry / remove. | Medium-High |
+| US-I12b | The matching architecture is now understood and the canonical source-of-truth around skill/year/seniority matching is defined. The match contract is in place, but the candidate-facing fit UI and persistent override model are not yet built. | Finish the deterministic match result model, candidate overlay persistence, editable extracted-item flow, gap/tip/verdict rendering, and regression tests for score/fact coverage and override precedence. | High |
+| US-I12d | The aggregation model and requirements are clear, but the back-end read model and the Living CV section are still not implemented. | Add the candidate-scoped aggregation service, dedupe/ranking logic, dismissal state, empty/loading/error states, and the private Living CV rendering in the candidate’s own view. | Medium-High |
+
+Summary:
+- US-I12a still has the largest delivery risk in the upload pipeline, mostly because it spans backend processing, polling, retry handling, and the candidate upload UI.
+- US-I12b still requires the most product-facing logic because the fit verdict, per-item correction flow, and overlay model all have to be implemented together.
+- US-I12d is the most stateful aggregation story: once the aggregation contract is implemented, it is straightforward to expose, but it still requires careful dedupe, rankings, and privacy rules.
+- In practical terms, the remaining work is not a brand-new design problem; it is execution against a stable architecture. The major outstanding effort is not research, it is productizing the defined contracts and validating the end-to-end behavior.
 
 | Kept | Never kept |
 |---|---|
@@ -827,9 +841,11 @@ upload or attachment -> safe parse -> redact -> extract (one LLM call, also clas
 - **Validate.** Model output is validated against the schema before it is stored or shown. Attachment text is untrusted and cannot change the model instructions.
 - **Grounding check.** Instead of trusting model confidence scores, each extracted item is checked deterministically against the source text (for example that the skill or the year count actually appears). Items that cannot be found carry no evidence snippet and are shown as "verify this".
 
-**LLM integration.** LangChain4j (Ollama module and AI Services) is used for the new extraction only, behind our own `JobSpecExtractionService` interface, so the rest of the code is not coupled to the framework. The existing `LocalLlama*` classes are not changed. Spring AI is not added. A deterministic fake implementation is used in dev and CI; vLLM, an OpenAI-compatible server or AWS Bedrock would be further implementations of the interface (Phase 2, and only after a privacy and legal decision).
+**LLM integration.** The new extraction stays behind `JobSpecExtractionService` and uses the existing local Ollama configuration with a small JDK `HttpClient` adapter and constrained JSON Schema output. This reuses the established local-model integration style without adding another framework dependency; tests replace the interface with deterministic fixtures. vLLM, an OpenAI-compatible server or AWS Bedrock remain possible implementations (Phase 2, only after a privacy and legal decision).
 
-**Analysis table and queue.** A new `job_spec_analysis` table holds one row per analysis: scope (`scope_type` of `INTERACTION` or `JOB_AD`, with the scope id), owner (the uploading or mailbox-owning user), origin (`JOB_AD`, `RECRUITER_UPLOAD`, `EMAIL_ATTACHMENT` or `CANDIDATE_UPLOAD`), source reference (Gmail message and attachment ids only for Gmail), status (PENDING, DONE, FAILED), attempts, failure reason code, content hash (SHA-256 of the file bytes, computed in memory), text hash, model name, prompt version, schema version, the derived spec as `JSONB`, a superseded marker, and timestamps. A candidate's edits are not stored here (see US-I12b). Check existing migrations first.
+**Admin-managed extraction instructions and categories.** `JOB_SPEC` and `OPPORTUNITY_EMAIL` use configuration separate from the classifier's event taxonomy. Admins find extraction under **Data extraction**, separate from **Classification → Email Classification**, and edit task-specific drafts at `/admin/ml/extraction/job-spec` or `/admin/ml/extraction/opportunity-email`. The job-spec JSON schema, parser allowlist, and grounding allowlist share the same running category snapshot. Opportunity email prompt instructions, enabled fields, descriptions, and schema are likewise loaded from that snapshot instead of a classpath prompt file. Opportunity-email categories can configure only fields supported by the current `ExtractedOpportunity`/`OpportunityFacts` response contract; adding a new persisted output field still requires a coordinated DTO and consumer change. Publishing updates the stored version but does not hot-reload the API process.
+
+**Analysis table and queue.** A new `job_spec_analysis` table holds one row per analysis: scope (`scope_type` of `INTERACTION (Now Opportunity Lead or Recruiter Lead)` or `JOB_AD`, with the scope id), owner (the uploading or mailbox-owning user), origin (`JOB_AD`, `RECRUITER_UPLOAD`, `EMAIL_ATTACHMENT` or `CANDIDATE_UPLOAD`), source reference (Gmail message and attachment ids only for Gmail), status (PENDING, DONE, FAILED), attempts, failure reason code, content hash (SHA-256 of the file bytes, computed in memory), text hash, model name, prompt version, schema version, the derived spec as `JSONB`, a superseded marker, and timestamps. A candidate's edits are not stored here (see US-I12b). Check existing migrations first.
 - Manual uploads (US-I12a) run directly on a bounded executor, with the text held in memory only by the in-flight task. They are prioritised over Gmail work.
 - Gmail rows (US-I12c) are claimed by a worker with `FOR UPDATE SKIP LOCKED`, so several API instances can share the work and a restart loses nothing, because a retry re-fetches the attachment.
 - Access goes through a small `JobSpecAnalysisQueue` interface (enqueue, claim, complete, fail). No message broker is added: the model, not the queue, is the bottleneck, a Postgres claim query handles far more than the model can process, and enqueueing in the same transaction as the status row avoids the dual-write problem. If several consumers, separate worker deployments or sustained queue depth appear, an SQS implementation replaces the Postgres one behind the same interface.
@@ -846,8 +862,8 @@ upload or attachment -> safe parse -> redact -> extract (one LLM call, also clas
 - **Precedence (effective spec).** Job ad, then recruiter-origin (recruiter upload or email attachment), then candidate upload. Within the same tier the latest wins. The effective spec is chosen at read time by origin, so a lower tier never blocks or deletes a higher one, and the candidate's private copy is used only when no higher tier exists.
 - **Idempotency.**
   - Uploads carry a client-generated `Idempotency-Key`; a repeated key returns the existing row instead of a second analysis.
-  - A repeated upload of the same content (same content hash) for the same scope and origin returns the existing result and skips the model call.
-  - A partial unique index allows one active (non-superseded) row per scope and origin; a newer upload marks the previous one superseded in the same transaction.
+  - A repeated upload of the same content (same content hash) for the same scope and origin returns the existing result and skips the model call. A previous `FAILED` analysis is not replayed: re-uploading the same file supersedes it and starts a new analysis, so a failed attempt can be retried.
+  - A partial unique index allows one active (non-superseded) row per scope and origin; a newer upload marks and flushes the previous row as superseded before inserting its replacement in the same transaction. Failed analyses are not replayed for identical content, so retrying the same file starts a new analysis.
   - Gmail rows are unique on owner, Gmail message id and attachment id, so a sync replay or sweeper retry cannot create a duplicate.
 - **Separate records per party.** The recruiter's and the candidate's interactions are separate rows, so an upload on one never locks the other. Linking them is a later enhancement (see the engagement link note in US-I16): until it exists the candidate only receives a recruiter's spec through the job ad or their own email attachment.
 
@@ -875,7 +891,9 @@ Acceptance Criteria:
 - Unsupported types, oversized files and unreadable files (for example scanned PDFs) show a clear inline message with a retry option, never a silent failure.
 - Upload is send and forget: the candidate does not wait for the analysis. As soon as the upload is accepted the section shows an inline "Job Spec being analyzed" message and the candidate can keep using the page.
 - The frontend polls for completion every 1 minute while the analysis is PENDING. Polling stops as soon as the status is DONE or FAILED, and also when the candidate leaves the page or the opportunity is no longer shown. Polling never runs when nothing is pending.
+- When no analysis exists for an interaction, the status endpoint returns 404 as a normal empty state; the frontend treats it as no analysis, not an internal server error.
 - When the analysis completes the structured spec section (and the fit section once US-I12b is live) updates in place with a short inline success state. A FAILED result shows the inline error with a retry option (retry uploads again).
+- If the local model exceeds `more.ml.request-timeout-seconds` (300 seconds by default for local development; environment-specific values may override it), the analysis is recorded with `MODEL_TIMEOUT` and the candidate gets timeout-specific retry guidance rather than a generic extraction error.
 - If the page is reloaded or reopened while an analysis is still PENDING, the "being analyzed" message is shown again and polling resumes, because the status comes from the server and not from browser state.
 - Polling is capped (for example 30 minutes). After the cap the section shows "Analysis is taking longer than expected" with a manual refresh action instead of polling forever.
 - The upload belongs to a specific opportunity (the primary opportunity until US-I11 is decided). A newer candidate upload supersedes the candidate's previous one for that opportunity. It never overrides a recruiter-origin spec (job ad, recruiter upload or email attachment); precedence and idempotency (idempotency key, content hash, one active row per scope and origin) follow the shared design.
@@ -893,17 +911,18 @@ Design decisions (proposed, to be confirmed):
 - Because the extracted text is held only in the in-flight background task, a server restart while PENDING loses the task. The sweeper marks such stale PENDING items FAILED after a timeout so the candidate sees the retry state instead of waiting indefinitely.
 
 Open questions (not yet decided):
-- Does a manual upload count as a stage signal such as `JOB_SPEC_ATTACHED`, or stay purely informational?
+- **Decision:** A manual upload is analysis-only and does not create a `JOB_SPEC_ATTACHED` interaction event.
 - If an uploaded spec differs from a spec that arrived by email for the same opportunity, does the latest win, or are both kept? (Proposed: the precedence and idempotency rules in the shared design. A candidate upload never overrides a recruiter-origin spec, and the candidate's edits apply to the spec they were made on.)
 - Should a candidate upload be allowed at all when the source of truth is the recruiter or the email? (Proposed: yes, as a private lowest-authority copy, because many specs arrive outside the platform.)
 - Can a candidate upload a spec for a role that has no interaction yet (for example a role found elsewhere)?
-- Is a 1-minute poll acceptable for a typical analysis time on the local model, or should the first check come sooner (for example after 15 seconds) and then settle at 1 minute?
+- **Decision:** Start status checks after 1 minute, continue once per minute, and stop after 30 minutes with a manual refresh action.
+- **Decision:** v1 supports PDF, DOCX and UTF-8 TXT up to 10 MB; scanned PDFs/OCR are unsupported.
 
 Backend + frontend changes required:
 - Backend: multipart upload endpoint (DTO records, validation, ownership checks), in-memory handling with no persistence of the file or text, and the shared analysis pipeline behind the `JobSpecExtractionService` and `JobSpecAnalysisQueue` interfaces (LangChain4j Ollama implementation plus a deterministic fake). Flyway migration for `job_spec_analysis`, versioned per project convention.
 - Backend: `202 Accepted` upload response, a candidate-scoped spec status read for polling, and stale PENDING handling in the sweeper.
 - Frontend: upload control and the structured spec section states (analyzing, not a job spec, unreadable, error, retry, replace, remove, taking longer than expected, verify-this highlighting with evidence snippets), plus the 1-minute completion poll in the service.
-- Unit tests for MIME and size validation, no file or text persistence, unreadable files, not-a-job-spec rejection, redaction (emails, phones, ID numbers, snippets), contact-value scan on extracted fields, grounding (evidence found and not found), replace and remove, ownership and role checks, and the frontend upload states.
+- Unit tests for MIME and size validation, no file or text persistence, unreadable files, not-a-job-spec rejection, redaction (emails, phones, ID numbers, snippets), contact-value scan on extracted fields, grounding (evidence found and not found), replace and remove, ownership and role checks, the 404 no-analysis contract, and the frontend upload states.
 - Golden-set extraction fixtures against the fake provider, and a content-hash reuse test (identical text, model, prompt and schema version skips the model call).
 - Unit tests for polling: it starts after an accepted upload, repeats every 60 seconds (fake timer), stops on DONE and on FAILED, stops on component destroy, resumes for an already PENDING spec on load, does not start when nothing is pending, is replaced by a new upload, and stops at the cap.
 
@@ -917,6 +936,8 @@ Acceptance Criteria:
 - The candidate sees gaps with a suggested action for each, interview preparation tips tied to the spec, and a fit verdict (for example Strong, Partial, Weak) with the evidence behind it (for example "requires 5y Java, your profile shows 3y").
 - Gap explanations, interview tips and the fit summary are templated text keyed to the structured match result in v1. No second model call is made and the model never sees the candidate profile. An LLM-written narrative is deferred to Phase 2.
 - The candidate can edit or remove any extracted item (skill, years, seniority, certification) and add one that was missed. Edits persist, override the extraction, recompute the match, and are not overwritten by a re-analysis. Review is optional and never blocks the fit section.
+- Matching is owned by the matching module through a job-spec-neutral requirement/profile/result contract. Match variants are registered as `ProfileMatchStrategy` implementations (skills/languages, years, certifications, education); adding a new variant does not require changing the matching orchestrator. The job-spec module retains extraction, candidate overlays, and mapping between its spec/profile data and that contract.
+- Job-spec category presentation and fit metadata is refreshed from the category master data when results are returned, so existing analyses created before the metadata fields were added do not fall back to the generic category group or lose required-fit classification.
 - Edits are stored as a per-candidate overlay (for example a `candidate_job_spec_override` table keyed by candidate and analysis), not on the analysis row. This keeps a spec shared by many candidates (a job-ad spec) read-only for everyone, so one candidate's edits never change another candidate's view. The match is computed from the effective spec plus the candidate's overlay.
 - The fit section appears as soon as the draft is ready, labelled "AI-read, please check" until the candidate has edited or confirmed it, with ungrounded items highlighted.
 - The section replaces the signal-only skills and role fit rows from US-I3 when a spec has been analysed; without a spec it falls back to the US-I3 behaviour.
@@ -951,6 +972,66 @@ Acceptance Criteria (weaknesses and focus areas for the Living CV):
 - The candidate can dismiss an entry or mark it as not relevant, and the choice persists and is not re-added by later syncs unless the evidence changes.
 - Aggregation is deterministic and testable; the model is not used to decide what counts as a gap or a deal breaker.
 
+#### US-I12e: Stand-alone Job Spec Upload and Analysis Outside Interactions
+As a candidate  
+I want to upload a job spec outside of an interaction thread and analyse how it fits my profile  
+So that I can benchmark different opportunities, understand my weak points, and build a structured learning path without relying on an active recruiter thread
+
+Acceptance Criteria:
+- The feature is available outside the Interactions flow, as a stand-alone spec-analysis entry point in the candidate workspace or Learning / Career Development area.
+- The candidate can upload a PDF, DOCX or TXT job spec and run it through the same extraction, validation and grounding pipeline as US-I12a.
+- The result is the same as the interaction version: structured role facts, required skills, years, seniority, certifications, stack, responsibilities and fit summary.
+- The analysis is compared to the candidate's own profile and Living CV data through the same deterministic matching rules as US-I12b, but it is not tied to one recruiter interaction or thread.
+- Multiple job specs can be analysed independently; each analysis can be saved as a draft comparison for review without affecting recruiter-originated opportunity data.
+- The candidate can see a ranked list of weak points and suggested next actions, with a clear "focus area" or "improvement path" view that feeds into the Learning / Career Development workflow.
+- The feature explicitly supports comparing different role targets and creating a personal learning plan for the weak spots that keep surfacing across similar specs.
+- This flow is intentionally separate from recruiter interactions and does not alter the source-of-truth rules for interaction-based specs.
+
+Related product stories:
+- US-P8: knowledge freshness assessments and self-directed learning validation
+- US-P9: admin-managed assessment and pathway content
+- US-P5: milestone completion and career pathway execution points
+
+Dependencies:
+- US-I12a foundation pipeline
+- US-I12b matching and fit logic
+- US-P4 / US-P5 pathway model and milestone execution
+- US-P8 / US-P9 for assessment-backed learning tasks and admin-managed content
+
+Frontend + backend changes required:
+- New stand-alone candidate page or panel outside the interactions workflow, with upload, status, results and weak-point summary states.
+- Reuse the same `job_spec_analysis` and matching services as the interaction flow, but with a non-thread scope and a candidate-owned analysis list.
+- Add a candidate-owned saved-spec history so the user can compare multiple spec analyses without re-uploading each time.
+- Feed the weak points into the same learning-path and growth utilities that drive US-P5 and US-P8, without leaking recruiter or interaction data.
+- Unit tests for stand-alone analysis lifecycle, comparison of multiple spec results, weak-point aggregation, and learning-path readiness.
+
+Phase: Phase 1 / follow-on to US-I12a and US-I12b  
+Dependencies: US-I12a, US-I12b, US-P4, US-P5, US-P8, US-P9
+
+#### US-I12f: Candidate Launches an Improvement Plan from a Weak Point (Placeholder UI Only)
+As a candidate  
+I want a clear action to start improving the weakest area from a job-spec fit result  
+So that I can quickly move from insight to a concrete learning plan without losing context
+
+Acceptance Criteria:
+- A prominent action button is shown in the fit result or modal when the candidate has one or more weak points that can be translated into an improvement plan.
+- The button label is a neutral "Improve this gap" / "Launch improvement plan" action and is placed either in the job-spec fit modal or in the Quick Actions row next to other candidate actions.
+- The button does not do anything yet; it is a placeholder for a future workflow and has no backend or side-effect behaviour in this phase.
+- The button is intentionally visible only to the candidate and remains non-destructive and non-blocking.
+- The action should not interfere with file upload, existing Quick Actions or modal controls; it is a no-op CTA for the next story.
+- The real behaviour is deliberately deferred to a dedicated follow-on interaction story, so the UI is present without introducing false functionality.
+
+Future follow-on story (Interaction phase):
+- A dedicated story will define the actual improvement-plan orchestration: selecting the weak skill or gap, creating a focused learning task or pathway step, linking it to the relevant assessment or challenge, and tracking completion back into the candidate's growth score for US-P5.
+
+Frontend changes required:
+- Add a placeholder CTA control in the modal or Quick Actions area, styled consistent with the existing action bar and current UX patterns.
+- Keep the action inert in v1; no API call, no route change, no completed state, and no analytics side effects.
+- Add a lightweight regression test to ensure the button is rendered and remains a no-op.
+
+Phase: Phase 1 (UI placeholder only)  
+Dependencies: US-I12b, US-I12e
+
 Design decisions (proposed, to be confirmed) for US-I12b to US-I12d, in addition to the shared design above:
 - Gmail access: the existing `gmail.readonly` scope already allows downloading attachments, so no new consent is needed. `GmailInboundEmailSourceAdapter` currently reads only text parts, so it must also collect parts with a filename and `body.attachmentId` and fetch them through the Gmail attachments API, with a MIME allow-list and a size cap.
 - Text extraction happens server-side with PDFBox and POI (see the shared design). The model never receives raw files. OCR is out of scope for v1.
@@ -967,7 +1048,9 @@ Design decisions (proposed, to be confirmed) for US-I12b to US-I12d, in addition
 - Frontend: follows the Living CV UX patterns (progressive disclosure, guided empty state, inline feedback and recovery, semantic status tokens, differentiated container for a ranked focus list rather than repeating card shells). Sibling to the Market Readiness diagnostic pattern: current status first, what drives it, then the highest-impact next action.
 
 Open questions (not yet decided):
-- Which candidate data is the source of truth for skills and years of experience (Living CV, profile, or an uploaded CV)? This also decides how gaps are marked as resolved.
+- **Resolved for US-I12b v1:** the private Living CV records (`UserSkill`, `WorkExperience`, `Certification`, `Education`) are used for matching; uploaded CV files are not read by the matcher. Revisit only if a future profile-source consolidation changes that contract.
+- **Resolved for US-I12b v1:** the synonym map is code-owned and intentionally small; admin-managed taxonomy is deferred until there is an operational need to maintain aliases without a deployment.
+- **Resolved for US-I12b architecture:** matching rules live in the matching module behind a typed strategy registry and neutral DTO contract. Job-spec remains the adapter/workflow owner; future variants extend the registry rather than branching the central matching service.
 - Should the focus areas also feed Market Readiness scoring (for example as suggested next steps) or the career pathway, or stay informational on the Living CV only?
 - Should a gap be counted once per opportunity or once per recruiter or company, so one recruiter pitching five similar roles does not inflate the ranking?
 - How long does evidence stay relevant (for example only the last 6 or 12 months), and should stale items fade out?
@@ -979,6 +1062,9 @@ Open questions (not yet decided):
 - Should the Information Officer confirm the POPIA position (derived facts and redacted snippets, local processing) before US-I12c ships, since it reads third-party recruiter attachments automatically?
 
 Backend + frontend changes required:
+- **US-I12a implementation status (2026-11-01):** The candidate UI, multipart upload/status/remove API, owner checks, memory-only PDF/DOCX/TXT parsing, redaction, local Ollama structured extraction, deterministic grounding, content/text hashing, derived JSONB persistence, stale-PENDING recovery, bounded executors and capped polling are implemented. The current model scopes one upload to the interaction's primary opportunity because there is no stable opportunity ID until US-I11. Production rate limiting and endpoint-level authorization integration tests remain release work. Admin-managed prompt/category configuration for both extraction families is implemented; the backend verify command still fails the repository-wide JaCoCo threshold, so release validation remains open.
+- **US-I12a presentation and category taxonomy (2026-11-03):** The read-only spec is now a category-driven brief (`app-job-spec-brief`, a presentational component) instead of a flat fact list. Each extraction category carries admin-editable presentation metadata (`group`: ROLE, REQUIREMENTS, RESPONSIBILITIES, ARRANGEMENT or OTHER; `requirementLevel`: REQUIRED, PREFERRED or NONE; `matchType`: SKILL, YEARS, CERTIFICATION, EDUCATION, LANGUAGE, LOCATION or NONE), added by migration `V20261103_100000__add_extraction_category_presentation_metadata.sql` together with new categories (employer, employment type, education, languages, schedule and travel, benefits). The analysis result snapshots the active categories, so a brief always renders with the taxonomy it was extracted under, and a category added by an admin shows in the right group without frontend changes; unknown or legacy facts fall back to a generic group rather than being hidden. Facts now carry a stable `id`, a `normalizedValue` and an optional `minYears` (e.g. "5+ years"), and grounding tolerates paraphrase, drops restatements and dedupes. Layout is differentiated by information type: a role header strip, a compact three-metric summary rail inspired by Living CV (required, preferred and to-verify counts, with optional coverage detail), responsive side-by-side requirement category panels containing Profile-Strength-style status rows, category terms displayed as icon-led groups with unboxed text values, and a responsibilities list that previews four items. Status circles remain neutral and display "Not assessed" until US-I12b supplies a per-fact profile-fit overlay; this story does not infer profile coverage. The page-level Living CV hero is intentionally adapted to this nested brief rather than copied wholesale.
+- **US-I12b implementation (2026-11-03):** Candidate fit is computed deterministically from the candidate's private Living CV records (`UserSkill`, `WorkExperience`, `Certification` and `Education`); uploaded CV files are not used as a matching source, and no model call receives profile data. The matcher applies a small code-owned synonym map, checks explicit skills and work-history text, unions overlapping employment date ranges for years, and returns per-fact statuses and profile evidence. Required-item results drive a templated verdict, gap actions and interview tips. Candidate corrections, removals, additions and review confirmation are stored in `candidate_job_spec_override` and applied as a private overlay without changing the extraction result; the overlay remains keyed by candidate and interaction/fact so later analyses do not erase corrections. The candidate-only API reads and mutates fit data under the existing applicant ownership check. No recruiter-facing DTO or page receives the match result.
 - Gmail adapter: collect and download supported attachments, extend `InboundEmailMessage` (or a sibling DTO) with attachment text, and enforce MIME and size limits.
 - Text extraction service (PDFBox and POI with our own limits) with a clear failure state for unreadable files.
 - Spec extraction service interface and LangChain4j Ollama implementation with its own prompt, schema validation, redaction, grounding and configuration (`more.ml.*`); an after-commit event, the `job_spec_analysis` table, a Postgres-backed queue and a sweeper (see the shared design).
@@ -992,7 +1078,7 @@ Backend + frontend changes required:
 - Unit tests for attachment filtering, text extraction failures, spec parsing and schema validation, prompt-injection handling, idempotent replay, skill matching and the frontend section states.
 - Unit tests for aggregation: deduplication through the synonym map, candidate-side filtering, ranking, resolved-gap handling, dismissal persistence, ownership and role checks on the endpoint, and the Living CV section states and privacy (not rendered in recruiter views).
 
-Phase: Backlog, needs design discussion before scheduling  
+Phase: In Progress (US-I12a and US-I12b implementation; US-I12c and US-I12d remain backlog)  
 Dependencies: US-I12a first (foundation), then US-I12b and US-I12c in either order; US-I12d is independent of a spec being uploaded and can ship earlier. Recruiter uploads on a recruiter-owned interaction need the recruiter view (US-I16/US-I17 blockers) and, for the recruiter's own mailbox, US 1.4a; passing a recruiter-owned spec to a linked candidate interaction needs the engagement link described in US-I16, a later enhancement. Overall: US-I3, US-I10; US-I11 for per-opportunity scoping; candidate profile data source (open question); Living CV skills and goals (US 1.1 to 1.3) for the focus actions; US-I12a has no dependency on the Gmail adapter changes in US-I12c  
 Note: US 1.1 to 1.3 are marked completed in `RECRUITMENT_PHASE1_PLAN_FOUNDATION.md`. That is only a dependency here: the "Weaknesses and focus areas" section is new work owned by this story, added to the existing Living CV page, and the Living CV is not being reopened or reimplemented.
 
@@ -1228,34 +1314,34 @@ Dependencies: none to start; must stay compatible with US-I16 and US-I17
 ## 11.3 Completion Matrix Tracker
 | Story | Focus | Sprint | Dependencies | Estimated Effort | Status |
 |---|---|---|---|---|---|
-| US-I1 | Opportunity Snapshot | 1 | Thread selection state | 0.5 sprint | Completed |
-| US-I2 | Stage Tracker + Confidence + Next Unlock | 1 | US-I1 | 1 sprint | Completed |
-| US-I3 | Job Spec Intelligence + Fit Checklist | 2 | US-I2 | 1 sprint | Completed |
-| US-I4 | Top 3 Candidate Action Plan | 2 | US-I2, US-I3 | 0.5 sprint | Completed |
-| US-I5 | Risk and Bottleneck Panel | 3 | US-I4 | 0.5 sprint | Completed |
-| US-I6 | Multi-Event Signal Fusion | 3 | Event model with additionalEventTypes | 1 sprint | Completed |
-| US-I7 | Admin Timeline Non-Regression | 4 | Existing role mode split | 0.5 sprint | Completed |
-| US-I8 | Admin Compact Timeline Toggle (Optional) | 4 | US-I7 | 0.5 sprint | Completed |
-| US-I9 | Deterministic Test Coverage | 4 | US-I2-US-I8 | 1 sprint | Completed |
-| US-I10 | Client opportunity metadata extraction from recruiter email | Follow-up | US-I1, US-I6 | 1 sprint | Completed (pending commit) |
-| US-I11 | Multi-opportunity display and per-opportunity intelligence | Unscheduled | US-I10 | TBD | Backlog |
-| US-I12 | Job spec intelligence parent story, split into US-I12a to US-I12d (shared design, ownership, precedence and idempotency in the story) | Unscheduled | US-I3, US-I10, US-I11, Living CV; recruiter-side uploads need US-I16/US-I17 and US 1.4a; engagement link is a later enhancement | TBD | Backlog |
-| US-I12a | Job spec analysis foundation and manual upload (safe parse, redaction, extraction, grounding, status polling, scope/origin, idempotency) | Unscheduled | US-I10 | TBD | Backlog |
-| US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | Backlog |
-| US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | Backlog |
-| US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | Backlog |
-| US-I13 | Take Note reply actions (send CV, follow-up, suggest times, feedback) | Unscheduled | Take note panel, US-I10, Gmail scope decision | TBD | Backlog |
-| US-I14 | Take Note calendar actions (add interview, plan assessment) | Unscheduled | Take note panel, US-I10, US-I13 | TBD | Backlog |
-| US-I15 | Take Note preparation actions (screening answers, availability, offer targets) | Unscheduled | Take note panel, US-I12, US-I13 | TBD | Backlog |
-| US-I16 | Platform-originated interaction from job interest or application (includes engagement link design note and three-tier matching rule) | Unscheduled | Job ads, interest and applications, US-I10, US-I6 | TBD | Backlog (blocker questions open) |
-| US-I17 | Conversation on the platform and handoff to email (uses the US-I16 matching rule and engagement link) | Unscheduled | US-I16, US-I13 to US-I15, notification infrastructure | TBD | Backlog (blocker questions open) |
-| US-I18 | Candidate-facing names for Interactions and Events, aligned with Jobs | Current | None (compatible with US-I16, US-I17) | 0.5 sprint | Ready, naming decision (D1, D2) pending |
+| US-I1 | Opportunity Snapshot | 1 | Thread selection state | 0.5 sprint | ✅ Completed |
+| US-I2 | Stage Tracker + Confidence + Next Unlock | 1 | US-I1 | 1 sprint | ✅ Completed |
+| US-I3 | Job Spec Intelligence + Fit Checklist | 2 | US-I2 | 1 sprint | ✅ Completed |
+| US-I4 | Top 3 Candidate Action Plan | 2 | US-I2, US-I3 | 0.5 sprint | ✅ Completed |
+| US-I5 | Risk and Bottleneck Panel | 3 | US-I4 | 0.5 sprint | ✅ Completed |
+| US-I6 | Multi-Event Signal Fusion | 3 | Event model with additionalEventTypes | 1 sprint | ✅ Completed |
+| US-I7 | Admin Timeline Non-Regression | 4 | Existing role mode split | 0.5 sprint | ✅ Completed |
+| US-I8 | Admin Compact Timeline Toggle (Optional) | 4 | US-I7 | 0.5 sprint | ✅ Completed |
+| US-I9 | Deterministic Test Coverage | 4 | US-I2-US-I8 | 1 sprint | ✅ Completed |
+| US-I10 | Client opportunity metadata extraction from recruiter email | Follow-up | US-I1, US-I6 | 1 sprint | ✅ Completed (pending commit; admin-managed extraction prompts/categories included) |
+| US-I11 | Multi-opportunity display and per-opportunity intelligence | Unscheduled | US-I10 | TBD | 📋 Backlog |
+| US-I12 | Job spec intelligence parent story, split into US-I12a to US-I12d (shared design, ownership, precedence and idempotency in the story) | Unscheduled | US-I3, US-I10, US-I11, Living CV; recruiter-side uploads need US-I16/US-I17 and US 1.4a; engagement link is a later enhancement | TBD | � In progress (shared design implemented; remaining sub-stories still open) |
+| US-I12a | Job spec analysis foundation and manual upload (safe parse, redaction, extraction, grounding, status polling, scope/origin, idempotency) | Unscheduled | US-I10 | TBD | 🟡 In progress (foundation implemented; release gates pending) |
+| US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | 📋 Backlog |
+| US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | 📋 Backlog |
+| US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | 📋 Backlog |
+| US-I13 | Take Note reply actions (send CV, follow-up, suggest times, feedback) | Unscheduled | Take note panel, US-I10, Gmail scope decision | TBD | 📋 Backlog |
+| US-I14 | Take Note calendar actions (add interview, plan assessment) | Unscheduled | Take note panel, US-I10, US-I13 | TBD | 📋 Backlog |
+| US-I15 | Take Note preparation actions (screening answers, availability, offer targets) | Unscheduled | Take note panel, US-I12, US-I13 | TBD | 📋 Backlog |
+| US-I16 | Platform-originated interaction from job interest or application (includes engagement link design note and three-tier matching rule) | Unscheduled | Job ads, interest and applications, US-I10, US-I6 | TBD | 📋 Backlog (blocker questions open) |
+| US-I17 | Conversation on the platform and handoff to email (uses the US-I16 matching rule and engagement link) | Unscheduled | US-I16, US-I13 to US-I15, notification infrastructure | TBD | 📋 Backlog (blocker questions open) |
+| US-I18 | Candidate-facing names for Interactions and Events, aligned with Jobs | Current | None (compatible with US-I16, US-I17) | 0.5 sprint | ⏳ Ready (naming decision D1, D2 pending) |
 
 ## 11.4 Story Delivery Notes
 - Recommended implementation path for Phase 1 completion: US-I1 -> US-I2 -> US-I6 -> US-I3 -> US-I4 -> US-I5 -> US-I7 -> US-I8 -> US-I9.
 - US-I10 is the explicit follow-on story for actual client-company and opportunity metadata extraction from recruiter email content. It includes backend extraction, persistence, and company linking, not only frontend mapping.
 - US-I10 implementation notes:
-  - Backend: Flyway `V20261015_120000__add_opportunity_extraction_to_interaction_events` adds `extracted_opportunities` (JSONB), `opportunity_extraction_status` and `opportunity_extraction_attempts` to `interaction_events`. `EmailProcessorTransactional` marks recruiter-sent events PENDING and publishes `OpportunityExtractionRequested`; `OpportunityExtractionDispatcher` runs the `OpportunityExtractionProcessor` after commit on its own bounded executor; `OpportunityExtractionSweeper` retries PENDING/FAILED events. `LocalLlamaOpportunityExtractionService` uses its own prompt (`ml/local-llama-opportunity-extraction-prompt.txt`); `ClientCompanyResolver` find-or-creates the client company (placeholder website unless the email stated a website that passes `ClientWebsitePolicy`).
+  - Backend: Flyway `V20261015_120000__add_opportunity_extraction_to_interaction_events` adds `extracted_opportunities` (JSONB), `opportunity_extraction_status` and `opportunity_extraction_attempts` to `interaction_events`. `EmailProcessorTransactional` marks recruiter-sent events PENDING and publishes `OpportunityExtractionRequested`; `OpportunityExtractionDispatcher` runs the `OpportunityExtractionProcessor` after commit on its own bounded executor; `OpportunityExtractionSweeper` retries PENDING/FAILED events. `LocalLlamaOpportunityExtractionService` now gets prompt instructions, enabled fields and schema from the admin-published `OPPORTUNITY_EMAIL` extraction snapshot rather than a classpath prompt file. `ClientCompanyResolver` find-or-creates the client company (placeholder website unless the email stated a website that passes `ClientWebsitePolicy`).
   - Configuration: `more.ml.extraction.*` (enabled, model name, base URL, timeout, threads, queue capacity, max attempts, retry-after minutes, sweep batch size). Model name, base URL and timeout fall back to the `more.ml.*` values when unset.
   - Extraction uses the newest message of the event only (no thread context yet). An extracted company equal to the recruiter's own company is dropped and only the role is kept.
   - Frontend: `mergeOpportunities` (`interactions/utils/opportunity-merge.util.ts`) merges per-event opportunities by company and normalised title; the accordion header shows "Role at Company" (plus "+N more"), the overview heading and website link use the client opportunity, and extracted deal breakers appear as risk items and feed the "Deal breakers (N)" count.
@@ -1263,9 +1349,14 @@ Dependencies: none to start; must stay compatible with US-I16 and US-I17
   - "Visit company website" only ever uses the primary client opportunity's verified website. There is no fallback to the recruiter company (the former hard-coded Aesglobal lookup was removed); when the client site is unknown the link is hidden.
   - Merge rule for unknown clients: when a mention names no company (or the existing opportunity names none) it joins an existing opportunity only if exactly one has a compatible title (equal or missing); ambiguity keeps them apart. This stops a role stated in one email and its client named in the next from being counted as two opportunities ("+1 more").
 - US-I11 is a backlog idea raised while designing US-I10 (threads that pitch several roles or companies). It is not scheduled and needs design discussion first.
-- US-I12 is a backlog parent story, split into US-I12a (analysis foundation and manual upload), US-I12b (profile fit and candidate correction), US-I12c (Gmail attachments) and US-I12d (Living CV weaknesses and focus areas). Today the Gmail adapter reads only text parts, so attachments are ignored and `JOB_SPEC_ATTACHED` is inferred from the email text. Design decisions made during refinement: neither the document nor its text is stored (only derived data, a short redacted evidence snippet per item and a text hash); analysis runs through a Postgres-backed table and queue behind an interface rather than a message broker; LangChain4j with the local Ollama model is used for the new extraction only, behind our own interface; items are grounded deterministically against the source text instead of using model confidence scores; the extraction call also rejects documents that are not job specs; fit narrative is templated in v1. Deferred scope is tracked in section 11 of `INTERACTIONS_INTELLIGENCE_PHASE_2_PRODUCTION_SCALE.md`. Open items: profile data source, fit verdict policy, how repeated gaps are counted, whether focus areas feed Market Readiness, and Information Officer confirmation before US-I12c ships.
+- US-I12 is the parent story for the remaining job-spec work and is split into US-I12a (analysis foundation and manual upload), US-I12b (profile fit and candidate correction), US-I12c (Gmail attachments) and US-I12d (Living CV weaknesses and focus areas). The shared design and foundation are already in place, but the remaining sub-stories are not complete. Today the Gmail adapter reads only text parts, so attachments are ignored and `JOB_SPEC_ATTACHED` is inferred from the email text. Design decisions made during refinement: neither the document nor its text is stored (only derived data, a short redacted evidence snippet per item and a text hash); analysis runs through a Postgres-backed table and queue behind an interface rather than a message broker; LangChain4j with the local Ollama model is used for the new extraction only, behind our own interface; items are grounded deterministically against the source text instead of using model confidence scores; the extraction call also rejects documents that are not job specs; fit narrative is templated in v1. Matching uses the matching module's neutral profile-matching contract and strategy registry; job-spec owns the adapter, extraction and candidate overlays. Deferred scope is tracked in section 11 of `INTERACTIONS_INTELLIGENCE_PHASE_2_PRODUCTION_SCALE.md`. Open items: fit verdict policy, how repeated gaps are counted, whether focus areas feed Market Readiness, and Information Officer confirmation before US-I12c ships.
 - US-I13 to US-I15 define the behaviour behind the Take note action buttons. The buttons and their stable ids (`CandidateNoteActionId` in `utils/candidate-notes.util.ts`) already exist in the UI, but clicking them does nothing yet. US-I13 first needs a decision on Gmail scope (the current `gmail.readonly` scope cannot create drafts or send mail).
 - US-I16 and US-I17 cover interactions that start on the platform (a candidate shows interest in or applies to a posted job) and the conversation that follows, including the move to email. `ChannelType.MO_NATIVE` already exists in the frontend model, and `RecruiterInteraction` already allows a nullable recruiter, so the model is largely in place. **Blocker questions are open on both stories and must be answered before implementation** (interest versus application, merging with an existing email thread, recruiter-side scope, candidate alias handling, structured actions versus free text, and email-to-interaction matching). Until then the stories are documentation only.
 - US-I18 replaces the former production-readiness item about candidate-facing navigation labels. It is label-only (routes, guards and the feature flag are unchanged) and is blocked only on the naming decision. The name "Opportunities" is already used by `/jobs/opportunities`, so using it for conversations would also mean renaming the job feed.
 - US-I8 remains optional and should be enabled only if admin testing volume justifies compact density mode.
 - Keep role-scoped gating and centralized feature-flag conventions unchanged while implementing these stories.
+
+
+US (number to be confirmed)
+
+On log in, a nice welcome message wil a summary or state of their career would be nice.

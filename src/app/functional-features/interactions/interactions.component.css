@@ -496,11 +496,78 @@
   padding: 1rem 1.1rem;
 }
 
-.us12-foundation-note {
-  margin: 1rem 0 0;
-  font-size: 0.76rem;
-  color: var(--color-text-muted);
+.job-spec-analysis {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0.6rem;
 }
+
+.job-spec-error {
+  color: var(--color-danger-text);
+  background: var(--color-danger-bg);
+}
+
+.job-spec-result app-job-spec-brief {
+  margin: 0.6rem 0;
+}
+
+.job-spec-upload-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.job-spec-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.review-spec-action,
+.accept-spec-action,
+.reject-spec-action {
+  border-radius: 0.45rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.review-spec-action {
+  color: #0f172a;
+  background: rgba(14, 165, 233, 0.08);
+  border: 1px solid rgba(14, 165, 233, 0.25);
+}
+
+.accept-spec-action {
+  color: #0f172a;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(34, 197, 94, 0.25);
+}
+
+.reject-spec-action {
+  color: var(--color-danger-text);
+  background: color-mix(in srgb, var(--color-danger-bg) 36%, var(--color-surface));
+  border: 1px solid rgba(239, 68, 68, 0.22);
+}
+
+.remove-spec-action {
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--color-danger-bg) 42%, var(--color-surface));
+}
+
+.remove-spec-action:hover {
+  background: color-mix(in srgb, var(--color-danger-bg) 68%, var(--color-surface));
+}
+
+.remove-spec-action:focus-visible {
+  outline: 2px solid var(--color-danger-text);
+  outline-offset: 2px;
+}
+
 
 .stage-confidence {
   margin-left: 0.4rem;
@@ -795,6 +862,131 @@
   border-bottom: 1px solid rgba(14, 165, 233, 0.12);
   padding-bottom: 0.75rem;
   margin-bottom: 0.2rem;
+}
+
+.opportunity-overview-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(240px, 0.9fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.opportunity-overview-main {
+  min-width: 0;
+}
+
+.opportunity-overview-aside {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.opportunity-actions-card,
+.opportunity-summary-card,
+.summary-chart-card {
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 14px;
+  padding: 0.8rem 0.9rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.opportunity-actions-card {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.opportunity-summary-card__head,
+.summary-chart-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.7rem;
+}
+
+.summary-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #0f766e;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.quick-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.quick-summary-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.5rem;
+  border-radius: 10px;
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.summary-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.quick-summary-grid strong {
+  color: #0f172a;
+  font-size: 1rem;
+}
+
+.opportunity-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.primary-opportunity-action,
+.secondary-opportunity-action {
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.8rem;
+  font-weight: 400;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.danger-opportunity-action {
+  border-color: rgba(239, 68, 68, 0.2);
+  background: rgba(239, 68, 68, 0.06);
+  color: #b91c1c;
+}
+
+.primary-opportunity-action,
+.secondary-opportunity-action {
+  background: rgba(14, 165, 233, 0.08);
+  border-color: rgba(14, 165, 233, 0.2);
+  color: #0f172a;
+}
+
+.mini-fit-chart {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.4rem;
+  height: 5.5rem;
+  padding-top: 0.3rem;
+}
+
+.mini-fit-chart span {
+  display: block;
+  border-radius: 0.45rem 0.45rem 0 0;
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.75), rgba(99, 102, 241, 0.95));
 }
 
 .eyebrow {

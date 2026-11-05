@@ -131,6 +131,12 @@ describe('StageTimelineComponent', () => {
     expect(hidden).toEqual(['completed', 'completed, 2 events', 'current', 'upcoming', 'upcoming']);
   });
 
+  it('uses the current stage colour for the timeline connector line', () => {
+    const list = host().querySelector('ol') as HTMLOListElement;
+
+    expect(list.style.getPropertyValue('--timeline-tone')).toBe('var(--color-success-text)');
+  });
+
   it('sizes the track to the number of steps and exposes a list label', () => {
     const list = host().querySelector('ol') as HTMLOListElement;
 

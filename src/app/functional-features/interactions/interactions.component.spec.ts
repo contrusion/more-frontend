@@ -1,21 +1,28 @@
-import { of } from 'rxjs';
+import { EMPTY, of, Subject } from 'rxjs';
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { InteractionsComponent } from './interactions.component';
 import { InteractionService } from './services/interaction.service';
 import { EmailSyncService } from './services/email-sync.service';
+import { JobSpecAnalysisService } from './services/job-spec-analysis.service';
 import { EventType, InteractionStatus, ChannelType } from './models/interaction.model';
+import { JobSpecAnalysis, JobSpecFit } from './models/job-spec-analysis.model';
 
 describe('InteractionsComponent', () => {
   let component: InteractionsComponent;
   let interactionService: jasmine.SpyObj<InteractionService>;
   let emailSyncService: jasmine.SpyObj<EmailSyncService>;
+  let jobSpecAnalysisService: jasmine.SpyObj<JobSpecAnalysisService>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient()] });
     interactionService = jasmine.createSpyObj('InteractionService', ['getThreads', 'refreshThreads', 'clearCache', 'markAsRead', 'createEvent']);
     emailSyncService = jasmine.createSpyObj('EmailSyncService', ['syncNow']);
+    jobSpecAnalysisService = jasmine.createSpyObj('JobSpecAnalysisService', [
+      'upload', 'getCurrent', 'pollUntilSettled', 'remove', 'getFit', 'updateFact', 'addFact', 'confirmReview'
+    ]);
 
     interactionService.getThreads.and.returnValue(of([]));
     interactionService.refreshThreads.and.returnValue(of([]));
@@ -30,12 +37,106 @@ describe('InteractionsComponent', () => {
       durationMs: 200,
       success: true
     }));
+    jobSpecAnalysisService.getCurrent.and.returnValue(of(null));
+    jobSpecAnalysisService.pollUntilSettled.and.returnValue(EMPTY);
+    jobSpecAnalysisService.remove.and.returnValue(of(void 0));
+    const emptyFit: JobSpecFit = {
+      analysisId: 'analysis-1',
+      result: { facts: [], categories: [] },
+      matches: {},
+      verdict: { label: 'Profile data needed', summary: 'Add Living CV details.', strong: 0, partial: 0, missing: 0, unknown: 0 },
+      gaps: [],
+      interviewTips: [],
+      reviewed: false
+    };
+    jobSpecAnalysisService.getFit.and.returnValue(of(emptyFit));
+    jobSpecAnalysisService.updateFact.and.returnValue(of(emptyFit));
+    jobSpecAnalysisService.addFact.and.returnValue(of(emptyFit));
+    jobSpecAnalysisService.confirmReview.and.returnValue(of({ ...emptyFit, reviewed: true }));
 
-    component = new InteractionsComponent(interactionService, emailSyncService);
+    component = new InteractionsComponent(interactionService, emailSyncService, jobSpecAnalysisService);
   });
 
   it('defaults to candidate insights mode', () => {
     expect(component.getCurrentCenterPanelMode()).toBe('candidate-insights');
+  });
+
+  it('shows actionable messages for unreadable and non-job-spec uploads', () => {
+    expect(component.getJobSpecFailureMessage('UNREADABLE_DOCUMENT')).toContain('Scanned PDFs');
+    expect(component.getJobSpecFailureMessage('NOT_A_JOB_SPEC')).toContain("doesn't look like a job spec");
+    expect(component.getJobSpecFailureMessage('MODEL_TIMEOUT')).toContain('Analysis timed out');
+  });
+
+  it('starts status polling after an accepted upload', () => {
+    const pending: JobSpecAnalysis = {
+      id: 'analysis-1',
+      status: 'PENDING',
+      failureReason: null,
+      result: null,
+      createdAt: '2026-11-01T10:00:00',
+      updatedAt: '2026-11-01T10:00:00'
+    };
+    const file = new File(['Role: Java Engineer'], 'role.txt', { type: 'text/plain' });
+    jobSpecAnalysisService.upload.and.returnValue(of(pending));
+
+    component.uploadJobSpec({ files: [file] } as never, 'interaction-1');
+
+    expect(jobSpecAnalysisService.upload).toHaveBeenCalledWith('interaction-1', file);
+    expect(jobSpecAnalysisService.pollUntilSettled).toHaveBeenCalledWith('interaction-1');
+    expect(component.getJobSpecAnalysis('interaction-1')?.status).toBe('PENDING');
+  });
+
+  it('loads the private fit after a completed analysis and routes correction actions', () => {
+    const done: JobSpecAnalysis = {
+      id: 'analysis-1', status: 'DONE', failureReason: null,
+      result: { facts: [], categories: [] }, createdAt: '2026-11-01T10:00:00', updatedAt: '2026-11-01T10:00:00'
+    };
+    jobSpecAnalysisService.getCurrent.and.returnValue(of(done));
+    component.onThreadPanelOpened({ id: 'interaction-1', unreadCount: 0, events: [] } as never);
+
+    expect(jobSpecAnalysisService.getFit).toHaveBeenCalledWith('interaction-1');
+    component.handleJobSpecFactAction('interaction-1', { action: 'edit', factId: 'fact-1', value: 'Corrected skill' });
+    component.handleJobSpecFactAction('interaction-1', { action: 'add', category: 'REQUIRED_SKILL', value: 'Docker' });
+    component.handleJobSpecFactAction('interaction-1', { action: 'confirm' });
+
+    expect(jobSpecAnalysisService.updateFact).toHaveBeenCalledWith('interaction-1', 'fact-1', 'EDIT', 'Corrected skill');
+    expect(jobSpecAnalysisService.addFact).toHaveBeenCalledWith('interaction-1', 'REQUIRED_SKILL', 'Docker');
+    expect(jobSpecAnalysisService.confirmReview).toHaveBeenCalledWith('interaction-1');
+    expect(component.getJobSpecFit('interaction-1')?.reviewed).toBeTrue();
+  });
+
+  it('tracks an in-flight upload until the request completes', () => {
+    const uploadSubject = new Subject<JobSpecAnalysis>();
+    const file = new File(['Role: Java Engineer'], 'role.txt', { type: 'text/plain' });
+    jobSpecAnalysisService.upload.and.returnValue(uploadSubject);
+
+    component.uploadJobSpec({ files: [file] } as never, 'interaction-1');
+    expect(component.jobSpecUploadIds.has('interaction-1')).toBeTrue();
+
+    uploadSubject.error(new Error('network'));
+    expect(component.jobSpecUploadIds.has('interaction-1')).toBeFalse();
+    expect(component.jobSpecErrorByInteraction.get('interaction-1')).toContain('upload could not be started');
+  });
+
+  it('resumes pending analysis when opened and cancels polling when the panel closes', () => {
+    const pending: JobSpecAnalysis = {
+      id: 'analysis-1',
+      status: 'PENDING',
+      failureReason: null,
+      result: null,
+      createdAt: '2026-11-01T10:00:00',
+      updatedAt: '2026-11-01T10:00:00'
+    };
+    const pollSubject = new Subject<JobSpecAnalysis>();
+    const thread = { id: 'interaction-1', unreadCount: 0, events: [] } as never;
+    jobSpecAnalysisService.getCurrent.and.returnValue(of(pending));
+    jobSpecAnalysisService.pollUntilSettled.and.returnValue(pollSubject);
+
+    component.onThreadPanelOpened(thread);
+
+    expect(pollSubject.observed).toBeTrue();
+    component.onThreadPanelClosed(thread);
+    expect(pollSubject.observed).toBeFalse();
   });
 
   it('resolves fit status using helper methods instead of inline arrow expressions', () => {
@@ -534,8 +635,10 @@ describe('InteractionsComponent', () => {
       TestBed.configureTestingModule({
         imports: [InteractionsComponent, NoopAnimationsModule],
         providers: [
+          provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
-          { provide: EmailSyncService, useValue: emailSyncService }
+          { provide: EmailSyncService, useValue: emailSyncService },
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);
@@ -573,8 +676,10 @@ describe('InteractionsComponent', () => {
       TestBed.configureTestingModule({
         imports: [InteractionsComponent, NoopAnimationsModule],
         providers: [
+          provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
-          { provide: EmailSyncService, useValue: emailSyncService }
+          { provide: EmailSyncService, useValue: emailSyncService },
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);
@@ -625,8 +730,10 @@ describe('InteractionsComponent', () => {
       TestBed.configureTestingModule({
         imports: [InteractionsComponent, NoopAnimationsModule],
         providers: [
+          provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
-          { provide: EmailSyncService, useValue: emailSyncService }
+          { provide: EmailSyncService, useValue: emailSyncService },
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);
@@ -658,8 +765,10 @@ describe('InteractionsComponent', () => {
       TestBed.configureTestingModule({
         imports: [InteractionsComponent, NoopAnimationsModule],
         providers: [
+          provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
-          { provide: EmailSyncService, useValue: emailSyncService }
+          { provide: EmailSyncService, useValue: emailSyncService },
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);

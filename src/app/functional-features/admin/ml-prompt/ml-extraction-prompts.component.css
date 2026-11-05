@@ -1,0 +1,120 @@
+.extraction-panel {
+  padding: clamp(1rem, 1.4vw, 1.5rem);
+}
+
+.category-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.category-count {
+  color: var(--color-text-muted);
+  font-size: var(--mlp-label-fs);
+  white-space: nowrap;
+}
+
+.extraction-section {
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: 1rem;
+  margin-top: 1rem;
+}
+
+.category-heading {
+  margin-bottom: 0.5rem;
+}
+
+.category-list {
+  margin-top: 0.75rem;
+}
+
+.category-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.8fr) minmax(18rem, 1.2fr);
+  gap: 1rem;
+  border-top: 1px solid var(--color-border-subtle);
+  padding: 1rem 0;
+}
+
+.category-title-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.category-title-line h4 {
+  color: var(--color-text-primary);
+  font-size: var(--mlp-text-fs);
+  margin: 0;
+}
+
+.category-title-line code {
+  color: var(--color-text-muted);
+  font-size: var(--mlp-label-fs);
+  overflow-wrap: anywhere;
+}
+
+.category-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0;
+  font-size: var(--mlp-label-fs);
+}
+
+.category-metadata div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.category-metadata dt {
+  color: var(--color-text-muted);
+}
+
+.category-metadata dd {
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.category-edit .field-label {
+  margin-top: 0;
+}
+
+.category-edit .checkbox-row {
+  margin-top: 0.5rem;
+}
+
+.prompt-preview {
+  background: var(--color-header-start);
+  color: var(--color-text-on-dark);
+  border-radius: var(--mlp-radius);
+  padding: 1rem;
+  margin: 0.75rem 0 0;
+  font-size: var(--mlp-text-fs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 60vh;
+  overflow: auto;
+}
+
+.version-view {
+  margin-top: 1rem;
+  border-top: 1px solid var(--color-border-subtle);
+  padding-top: 1rem;
+}
+
+.version-view-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 48rem) {
+  .category-row {
+    grid-template-columns: 1fr;
+  }
+}

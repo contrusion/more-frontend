@@ -66,10 +66,10 @@ export class HomeComponent implements OnInit, OnDestroy {
       roles: ['MO_ADMIN']
     },
     {
-      title: 'ML Prompt',
-      description: 'Edit the event labels and prompt the classifier uses, then publish a new version',
+      title: 'Email Classification',
+      description: 'Configure and publish the labels and prompt used to classify incoming emails',
       icon: 'sparkles',
-      route: '/admin/ml-prompt',
+      route: '/admin/ml/classification/email',
       color: '#0ea5e9',
       roles: ['MO_ADMIN']
     },

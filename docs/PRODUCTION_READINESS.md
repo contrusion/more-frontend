@@ -1,5 +1,20 @@
 # Production Readiness Checklist
 
+## Document Scope and Source of Truth
+- This document is the source of truth for go-live operational readiness, environment strategy, cloud operations, and 12-Factor runtime checks.
+- `docs/Tech-Debt.md` remains the source of truth for engineering debt stories, refactor plans, design-pattern guardrails, and implementation sequencing.
+- Where topics overlap, this document owns operational acceptance and release gating criteria.
+
+## Release Gate Severity Model
+- **Blocker**: Must pass before production promotion. A failed blocker stops release.
+- **Warning**: May proceed only with explicit risk acceptance including owner, expiry date, and mitigation plan.
+- **Informational**: Tracked for continuous improvement and post-release follow-up; does not block release.
+
+Default severity assignment:
+- Security, authorization, API contract, data integrity, rollback verification, and critical-path regression checks are **Blockers**.
+- Visual polish deltas and non-critical documentation gaps are **Warnings** unless explicitly elevated.
+- Informational diagnostics and optional hardening tasks are **Informational** unless explicitly elevated.
+
 ## Branding & UI
 
 ### Logo & Visual Identity
@@ -17,6 +32,122 @@
 ## Authentication & User Management
 
 ## Feature Access Controls
+
+### Feature-Specific Go-Live Checks (Recent Delivery)
+
+#### Interactions
+- [ ] **Email sync processing is idempotent and deduplicated**
+  - Re-running sync jobs does not create duplicate interactions, events, or recruiter-candidate links
+  - Retry flows are safe after timeout or worker restart
+
+- [ ] **Manual job-spec upload and analysis protect candidate data**
+  - Only the owning candidate can upload, read, or remove a spec for an interaction
+  - Treat filenames, extensions, MIME types, and document contents as untrusted; enforce the allowlist and verify file signatures/parseability server-side
+  - Verify the 10 MB request/file limits at the application and ingress/proxy layers; reject malformed, encrypted, oversized, or unsupported documents before model processing
+  - Verify parser resource protections against oversized PDFs, excessive extracted text, and DOCX/archive expansion; confirm upload/parser queues remain bounded under concurrent and repeated requests
+  - Define and verify the production malware-scanning policy for uploaded documents; if uploads are not scanned, obtain explicit security risk acceptance and document compensating controls before release
+  - Document bytes and parsed text are not persisted or logged; verify multipart temporary-storage location, access permissions, and cleanup behavior in each deployment environment
+  - Extracted text sent to the model is treated as untrusted input; model output is schema-validated and grounded, and the model has no authority to execute document instructions or access unrelated data
+  - Extracted fields are schema-validated, contact details are redacted, and evidence snippets are grounded or marked for verification
+  - Pending analysis is bounded, recoverable, and does not block the interaction page
+  - The model request timeout is explicitly configured per environment and verified with representative job specs; local development defaults to 300 seconds
+  - Category presentation metadata (group, requirement level, match type) migration `V20261103_100000` is applied; the API resolves these fields for both new and previously stored analyses, including analyses created from older published snapshots
+  - Extraction prompt or enabled-category changes are published and the API is restarted before they are expected to affect new analyses; this is separate from the presentation-metadata compatibility behavior above
+  - The candidate brief shows facts grouped by category, uses icon-led category labels with regular-weight unboxed values, includes a compact Living-CV-inspired summary rail, and renders accessible profile-match statuses; spec-unverified warnings remain distinct from candidate-match status
+  - Candidate profile fit is private and deterministic against Living CV records; corrections, removals, additions, and review confirmation persist in a candidate-scoped overlay and never mutate the extracted analysis
+  - Profile match requirements, candidate evidence, and results use a neutral contract in the matching module; typed strategies provide the match variants, while job-spec retains extraction, candidate overlays, and contract adaptation
+  - Profile fit is not release-ready until authorization/privacy checks are exercised with candidate and recruiter identities, the new Flyway migration is applied, and the profile source data is verified in the target environment
+  - Test evidence: backend `ProfileMatchingServiceTest` and `JobSpecFitServiceTest` pass (13 tests after clean compilation); combined interactions and admin ML prompt Karma specs pass (249 of 249)
+
+- [ ] **Extraction prompt and category changes are controlled by admins**
+  - Only `MO_ADMIN` can read or edit extraction drafts and publish immutable versions
+  - Admin navigation separates **Classification → Email Classification** from **Data extraction → Job Spec Extraction**; supported opportunity-email extraction remains a separate extraction task
+  - Classification prompt tabs and status controls are scoped to email classification; extraction instructions, categories, and publish status are scoped to the selected extraction task
+  - Each extraction task exposes **Prompt text**, **Labels**, **Preview**, and **Versions** navigation; previews reflect saved drafts, and restoring a version copies it to the draft without changing the running configuration
+  - Published `JOB_SPEC` categories are consistently used by the Ollama schema, parser allowlist, and grounding rules
+  - Published `OPPORTUNITY_EMAIL` instructions and enabled fields are used instead of loading a prompt resource at runtime
+  - Operators restart API instances after publish; version and restart-pending state are visible to admins
+  - Opportunity-email categories remain within the supported response DTO fields until downstream contracts are expanded
+
+- [ ] **Gmail push notifications are production-safe and monitored**
+  - Pub/Sub webhooks validate Google-originated requests and reject spoofed traffic
+  - Watch lifecycle renewal is scheduled, monitored, and fails safely without silent mailbox drift
+  - Duplicate or retried notifications do not create duplicate interaction syncs
+
+- [ ] **Interaction timeline rendering is resilient to partial data**
+  - Missing optional fields do not break timeline/event rendering
+  - UI degrades gracefully with clear empty or partial-state messaging
+
+- [ ] **Interaction classification fallback path is verified**
+  - If ML classification is unavailable or times out, deterministic fallback behavior is applied
+  - Fallback behavior is observable in logs and dashboards
+
+#### Market Readiness
+- [ ] **Score freshness and recalc triggers are explicit**
+  - Users can see last updated time for readiness score
+  - Recalculation triggers are documented and validated across environments
+
+- [ ] **Score interpretation contract is stable**
+  - Breakdown and recommendations align to the same scoring version
+  - Any scoring model/version change is traceable for support and audit
+
+- [ ] **Polling and refresh behavior is bounded**
+  - No app-wide polling side effects from readiness pages
+  - Refresh behavior follows the approved strategy and cost guardrails
+
+#### Living CV
+- [ ] **Profile save flows are concurrency-safe**
+  - Concurrent edits (multi-tab or multi-device) do not silently overwrite newer data
+  - Conflict handling or last-write policy is explicit and tested
+
+- [ ] **Section completeness and validation are consistent**
+  - Required-field rules are consistent between frontend validation and backend validation
+  - Validation errors are user-readable and mapped to the correct section
+
+- [ ] **Read and write permissions are role-safe**
+  - Candidate self-edit access is verified
+  - Non-owner access paths are blocked and audited
+
+#### Job Opportunities
+- [ ] **Opportunity ranking and filter contracts are deterministic**
+  - Same filter/sort inputs produce stable ordering across repeated requests
+  - Pagination and total counts remain consistent while navigating pages
+
+- [ ] **Opportunity lifecycle handling is production-safe**
+  - Expired, closed, or withdrawn opportunities are handled consistently in UI and API responses
+  - Deep links to unavailable opportunities show a recoverable user path
+
+- [ ] **Candidate action flows are observable end-to-end**
+  - Apply/save/withdraw actions are traceable with correlation identifiers
+  - Failures surface actionable feedback and do not leave ambiguous state
+
+#### Release Evidence Tracker (Feature Delivery)
+Use this table to capture owner and proof for non-security feature readiness checks before go-live.
+
+| Feature Check | Owner | Proof Artifact | Status |
+|---|---|---|---|
+| Interactions sync idempotency and dedup behavior | Frontend platform + backend interactions | Link to integration test run, retry test evidence, and data integrity report | Not Started |
+| Manual job-spec upload security, privacy, ownership, and analysis recovery | Backend interactions + candidate experience + security/platform | Link to authorization/IDOR tests, malformed and oversized-file/parser-limit tests, malware-scanning decision or risk acceptance, deployment temp-storage review, privacy/redaction/grounding tests, and upload/polling UI test run | In Progress |
+| Admin-managed extraction prompts, categories, and publish/restart behavior | Backend ML + admin experience + operations | Link to role-authorization, configuration validation/publish, schema/grounding parity, and admin UI test evidence | In Progress |
+| Interactions timeline resilience on partial data | Frontend feature team (Interactions) | Link to UI regression report and partial-data test evidence | Not Started |
+| Interactions ML fallback behavior | Backend outreach/ML + frontend interactions | Link to fallback-path test results and observability screenshots | Not Started |
+| Market Readiness score freshness and recalc triggers | Frontend candidate experience + backend scoring | Link to functional tests and last-updated field verification evidence | Not Started |
+| Market Readiness scoring-version traceability | Backend scoring/ML + product analytics | Link to versioning notes and support/audit trace examples | Not Started |
+| Market Readiness polling and refresh guardrails | Frontend platform + SRE | Link to network profile, config evidence, and behavior tests | Not Started |
+| Living CV concurrency safety | Frontend candidate experience + backend profile | Link to multi-tab/multi-device conflict tests and expected policy outcome | Not Started |
+| Living CV validation consistency (frontend/backend) | Frontend candidate experience + backend profile | Link to API validation tests and UI validation mapping checks | Not Started |
+| Living CV role-safe read/write boundaries | Backend security/platform + frontend candidate experience | Link to authorization test matrix and blocked-access evidence | Not Started |
+| Job Opportunities deterministic ranking/filtering/pagination | Frontend recruiter/candidate jobs + backend jobs | Link to repeated-query test evidence and pagination consistency report | Not Started |
+| Job Opportunities lifecycle handling (expired/closed/withdrawn) | Backend jobs + frontend recruiter/candidate jobs | Link to UI/API behavior tests and deep-link recovery evidence | Not Started |
+| Job Opportunities action observability and failure recovery | Frontend jobs + backend jobs + observability/platform | Link to end-to-end traces, logs with correlation ids, and UX error-state checks | Not Started |
+
+Status values: Not Started, In Progress, Blocked, Complete.
+
+### Evidence Retention Policy
+- Minimum retention for release evidence artifacts is 90 days after production deployment.
+- Required artifact classes: Playwright/Selenium reports, screenshots/videos/traces, API contract reports, security scan outputs, rollback drill evidence, and release sign-off records.
+- Artifacts must be stored in the approved CI artifact store or release evidence repository with immutable references in the release ticket.
+- PII must not be present in evidence artifacts; redact before publishing where required.
 
 ### Interactions and Events Availability
 > The candidate-facing naming item ("Events" and "Interactions" labels) moved to user story US-I18 in `INTERACTIONS_INTELLIGENCE_PHASE_1.md` so it can be tested during normal development.
@@ -123,6 +254,50 @@
 
 - Handle scenario when Keycloak is down - what do we say to the user  
 
+### Application Security Baseline (Cross-Feature)
+- [ ] **Role-based and object-level authorization verified on sensitive routes and APIs**
+  - Validate candidate, recruiter, and admin boundaries for Interactions, Living CV, Market Readiness, and Job Opportunities
+  - Verify direct URL/API access cannot read or mutate resources owned by other users (IDOR prevention)
+
+- [ ] **Security headers and browser hardening are enforced**
+  - Enable and verify CSP, HSTS, X-Content-Type-Options, and frame-ancestors/X-Frame-Options policy
+  - Verify cookies/tokens use secure settings for production transport and storage policy
+
+- [ ] **Input/output protection is validated for user-supplied content**
+  - Confirm server-side validation for all write endpoints (length, enum bounds, null handling)
+  - Confirm output encoding/sanitization for rendered dynamic content to prevent XSS
+
+- [ ] **PII and sensitive data protection checks are complete**
+  - Confirm logs do not include OAuth tokens, auth headers, raw email bodies, or sensitive candidate fields
+  - Confirm data-retention and deletion behavior for interactions-derived personal data is documented and tested
+
+- [ ] **Abuse and traffic controls are in place for high-impact endpoints**
+  - Apply endpoint-level throttling for sync, apply/save/withdraw, and other mutation-heavy flows
+  - Verify lockout/cooldown strategy for repeated unauthorized or malformed requests
+
+- [ ] **Security audit trail and alerting are production-ready**
+  - Audit trail includes actor, action, target entity, timestamp, correlation id, and outcome for privileged changes
+  - Alerts are configured for auth anomalies, repeated access denials, and elevated error patterns on protected endpoints
+
+- [ ] **Dependency and vulnerability gates are enforced before release**
+  - Frontend and backend dependency scans complete with no open critical vulnerabilities
+  - Exceptions require documented risk acceptance and expiry date
+
+#### Security Evidence Tracker (Release Sign-Off)
+Use this table to capture owner and proof for each security gate before go-live.
+
+| Security Check | Owner | Proof Artifact | Status |
+|---|---|---|---|
+| Role and object-level authorization (RBAC + IDOR prevention) | Backend security/platform + frontend platform | Link to test evidence, access-control test report, or API authorization matrix | Not Started |
+| Security headers and browser hardening (CSP, HSTS, content-type, frame policy) | Frontend platform + SRE/security | Link to security header scan output and environment config evidence | Not Started |
+| Input validation and output sanitization (XSS prevention) | Backend domain teams + frontend platform | Link to validation test cases, sanitizer checks, and security test results | Not Started |
+| PII and sensitive data protection in logs and payloads | Security/platform + backend + frontend leads | Link to log review checklist and redaction verification report | Not Started |
+| Abuse controls and endpoint throttling for high-impact flows | Backend platform + SRE | Link to rate-limit config and load/abuse test evidence | Not Started |
+| Audit trail completeness and security alerting | Security/platform + observability/SRE | Link to audit event samples, SIEM/alert rules, and runbook | Not Started |
+| Dependency vulnerability gate (frontend and backend) | Frontend platform + backend platform/security | Link to dependency scan reports and approved exceptions register | Not Started |
+
+Status values: Not Started, In Progress, Blocked, Complete.
+
 ### Encryption Key Management
 - [ ] **Implement annual encryption key rotation**
   - Schedule: Rotate every 12 months (industry standard for OAuth tokens)
@@ -197,6 +372,95 @@
   - Concurrent authorization attempts
   - Token refresh under load
 
+- [ ] **Automated API contract regression suite is enforced**
+  - Validate frontend/backend contract compatibility for critical list and detail endpoints
+  - Include paged envelope shape, filter semantics, and null/blank handling behaviors
+
+- [ ] **Automated UI regression suite is enforced for release candidates**
+  - Required baseline: critical user journeys for Interactions, Market Readiness, Living CV, and Job Opportunities
+  - Preferred framework: Playwright
+  - Selenium is acceptable where existing enterprise/browser-grid infrastructure requires it
+  - CI must run suite on pull request and release candidate branches
+
+### Minimum Critical-Path Test List
+| Route | Scenario | Owner Lane | Automation Status | Release Criticality | Evidence Link/Test ID | Environment Coverage |
+|---|---|---|---|---|---|---|
+| /interactions/events | Candidate and recruiter event timeline renders correctly with expected ordering and status states | Frontend interactions + QA automation | Planned (Playwright) | P0 | TBD | Local, Dev, Int, Pre-prod, Prod |
+| /interactions/email-sync | Connect, sync trigger, partial-failure recovery, and disconnect flow behaves as expected | Frontend interactions + backend outreach + QA automation | Planned (Playwright) | P0 | TBD | Local, Dev, Int, Pre-prod, Prod |
+| /recruitment/candidate/market-readiness | Score summary renders with expected data freshness and refresh behavior | Frontend candidate experience + backend scoring + QA automation | Planned (Playwright) | P1 | TBD | Local, Dev, Int, Pre-prod |
+| /recruitment/candidate/living-cv | Edit/save validation and section-state transitions behave consistently across reloads | Frontend candidate experience + backend profile + QA automation | Planned (Playwright) | P0 | TBD | Local, Dev, Int, Pre-prod, Prod |
+| /recruiter/job-ads | List/filter/sort/pagination behavior remains deterministic under repeated query changes | Frontend recruiter jobs + backend jobs + QA automation | Planned (Playwright) | P0 | TBD | Local, Dev, Int, Pre-prod, Prod |
+| /recruiter/candidates | Candidate list filter and paging behavior resets correctly on search/filter changes | Frontend recruiter search + backend candidates + QA automation | Planned (Playwright) | P1 | TBD | Local, Dev, Int, Pre-prod |
+| /admin/users | Admin user list query, sort, and pagination behavior follows enterprise table contract | Frontend admin + backend admin/users + QA automation | Planned (Playwright or Selenium) | P0 | TBD | Local, Dev, Int, Pre-prod, Prod |
+
+Environment coverage legend:
+- `Prod` in this table means smoke-only validation of approved non-destructive journeys, not full regression execution in production.
+
+Criticality scale:
+- P0: release-blocking journey; failures must be resolved before production promotion.
+- P1: important regression path; unresolved failures require explicit warning-level risk acceptance.
+
+Environment execution baseline:
+- Local: only environment running on a developer/user machine; used for fast smoke on changed routes before merge.
+- Dev: cloud-hosted continuous integration environment for branch validation and nightly stability runs.
+- Int: cloud-hosted integration/QA environment for full regression and contract checks.
+- Pre-prod: cloud-hosted release-candidate verification environment mirroring production configuration.
+- Prod: cloud-hosted production environment; post-deploy smoke only for approved non-destructive journeys.
+
+### Critical-Path Catalog Freshness SLA
+- The critical-path test table must be reviewed and updated at least once every 30 days and on every release candidate cut.
+- Every P0 row must contain a resolvable Evidence Link/Test ID before production sign-off.
+- Any route added or materially changed in a release must be assessed and either added to this table or explicitly marked out of scope with rationale.
+
+- [ ] **Cross-browser regression coverage is automated**
+  - Run automated regression against Chrome and Edge at minimum
+  - Capture and retain run artifacts (videos/screenshots/traces) for failed scenarios
+
+- [ ] **Flaky-test governance is in place for E2E automation**
+  - Define flake threshold, quarantine policy, owner, and remediation SLA
+  - Release sign-off requires no unresolved critical-path flaky tests
+
+- [ ] **Automated accessibility regression checks are enforced**
+  - Critical-path pages pass keyboard navigation, focus-order, and ARIA state checks
+  - Screen-reader smoke checks are captured for high-impact user journeys
+
+- [ ] **Visual regression baselines are enforced on critical pages**
+  - Baselines include Interactions, Market Readiness, Living CV, and Job Opportunities
+  - Failed visual diffs require explicit triage and approval before release
+
+- [ ] **Deterministic E2E test-data governance is enforced**
+  - Seed/reset/isolation rules are documented and automated
+  - Test runs are reproducible across CI and pre-prod environments
+  - Test fixtures use synthetic or anonymized data only; no real candidate or recruiter PII in automation datasets
+
+- [ ] **Rollback/roll-forward verification drill is executed before production promotion**
+  - Pre-prod drill validates deployment reversal and forward recovery paths
+  - Evidence is captured in release artifacts and sign-off notes
+
+### Regression Quality Thresholds
+- Automated E2E flake rate threshold: <= 2% on critical-path suites over the last 10 CI runs.
+- Visual regression false-positive threshold: <= 5% after baseline stabilization window.
+- Critical-path regression runtime budget: <= 25 minutes per PR validation run.
+- API contract regression threshold: 0 critical contract failures for changed endpoints.
+- Accessibility critical violations threshold: 0 critical violations on designated critical-path pages.
+
+### Pass-Rate Gate by Criticality and Environment
+- P0 in Int and Pre-prod: 100% pass required.
+- P0 in Prod smoke: 100% pass required for designated post-deploy smoke journeys.
+- P1 in Int and Pre-prod: >= 95% pass required, otherwise warning-level risk acceptance is mandatory.
+- Local and Dev failures block merge when they affect changed P0 routes.
+
+### Change-Type Test Matrix
+- **Low-risk cosmetic UI changes**:
+  - Required: targeted unit/component tests, targeted visual regression checks.
+  - Optional with lead approval: full critical-path E2E rerun.
+- **Feature behavior changes (UI + API read paths)**:
+  - Required: critical-path E2E for impacted flows, API contract regression for impacted endpoints, accessibility checks for impacted pages.
+- **Security/auth/authorization changes**:
+  - Required: full critical-path E2E, authorization regression suite, security checks, and audit evidence updates.
+- **Data-write/workflow state changes**:
+  - Required: full impacted-flow E2E, deterministic fixture validation, and rollback/roll-forward verification evidence.
+
 - [ ] **Security penetration testing**
   - Test OAuth state parameter CSRF protection
   - Verify encryption at rest
@@ -248,4 +512,122 @@
 - [ ] **Verify nullable `recruiter_id` field**
   - Confirmed: V2__Add_Tables.sql already has `recruiter_id VARCHAR(36) REFERENCES recruiters(id)` (nullable)
   - No migration needed for schema
+
+## Cloud Environment and 12-Factor Operational Readiness (Source of Truth)
+
+### Environment Strategy
+- [ ] **Target environment model is defined and published**
+  - Local, Dev, Int, Pre-prod, Prod
+
+- [ ] **Environment hosting boundary is explicit and enforced**
+  - Local runs only on developer/user machines
+  - Dev, Int, Pre-prod, and Prod are cloud-hosted environments
+
+- [ ] **Environment parity policy is enforced**
+  - Runtime behavior differences between environments are documented and approved
+  - Runtime versions and dependency stacks are aligned across non-prod and prod
+
+- [ ] **Config is fully externalized per environment**
+  - No hardcoded hostnames, tenant identifiers, or secrets in application source
+  - Environment configuration contract is documented and versioned
+
+- [ ] **Artifact promotion model is immutable**
+  - Same build artifact is promoted through environments
+  - No environment-specific rebuilds after CI build
+
+- [ ] **Safe rollout controls are in place**
+  - Feature flags, controlled exposure, rollback/roll-forward playbook verified
+
+### 12-Factor Runtime Checklist
+- [ ] **Codebase**
+  - One source of truth per deployable service
+
+- [ ] **Dependencies**
+  - Dependencies are explicitly declared and isolated
+
+- [ ] **Config**
+  - Config is managed via environment variables and/or managed config/secrets stores
+
+- [ ] **Backing services**
+  - Databases/queues/external APIs are treated as attached resources through config
+
+- [ ] **Build, release, run**
+  - Build, release, and run are separate stages in CI/CD
+
+- [ ] **Processes**
+  - Services are stateless where expected; no runtime local state assumptions
+
+- [ ] **Port binding**
+  - Services bind via configured runtime port/environment
+
+- [ ] **Concurrency**
+  - Scale strategy uses process/instance scaling rather than in-process coupling
+
+- [ ] **Disposability**
+  - Startup/shutdown times and graceful termination behavior are validated
+
+- [ ] **Dev/prod parity**
+  - Tooling/runtime parity checks are included in release checklist
+
+- [ ] **Logs**
+  - Logs are treated as event streams with structured fields and correlation identifiers
+
+- [ ] **Admin processes**
+  - One-off admin tasks are documented as managed, versioned operational processes
+
+### Observability and Health Baseline
+- [ ] **Health/readiness/startup coverage is standardized**
+  - Liveness, readiness, and startup checks are defined and tested
+
+- [ ] **Graceful shutdown is verified**
+  - In-flight request handling and termination behavior validated
+
+- [ ] **Cloud diagnostics baseline is in place**
+  - Error signal quality, trace/log correlation, and alerting thresholds documented
+
+### Consolidated Production Promotion Gate
+- [ ] **Environment contract validated for target release**
+- [ ] **No secrets present in code, config files, or client bundles**
+- [ ] **Immutable artifact promoted unchanged between environments**
+- [ ] **Health/readiness and graceful termination checks passed**
+- [ ] **Observability baseline validated in pre-prod**
+- [ ] **12-Factor runtime checklist complete for changed services/components**
+- [ ] **Critical-path automated UI regression suite passed (Playwright/Selenium per approved standard)**
+- [ ] **Automated API contract regression suite passed for changed endpoints**
+- [ ] **Automated accessibility and visual regression checks passed for critical pages**
+- [ ] **Deterministic test-data governance validated for release test runs**
+- [ ] **Rollback/roll-forward verification drill evidence attached to release sign-off**
+
+### Release Sign-Off Workflow
+- Required sign-off roles:
+  - Frontend lead
+  - Backend lead
+  - QA automation lead
+  - Security/platform representative
+  - SRE/release manager
+- Required sign-off inputs:
+  - Links to feature and security evidence tracker rows
+  - CI run IDs for regression, contract, accessibility, and visual checks
+  - Query strategy decision record (JPQL/Specification, CTE, or stored procedure) with evidence link for changed high-volume endpoints
+  - Rollback/roll-forward drill evidence
+  - Any warning-level risk acceptance records (owner, expiry, mitigation)
+
+### Strategic Debt Coverage (Section 8)
+- [ ] **Strategic P0 debt items are either completed or formally deferred before release**
+  - Scope: `US-SEC-OPS-01`, `US-SEC-AUTH-01`, `US-SEC-SUPPLY-01` from `docs/Tech-Debt.md` Section 8
+  - Deferred items must satisfy the strategic defer policy (owner, reason, target review date, explicit risk statement)
+
+- [ ] **Strategic P1 debt status is explicitly reviewed at release-candidate cut**
+  - Confirm current status and evidence links for `US-ARCH-API-01`, `US-BE-PERF-01`, `US-BE-ASYNC-01`, `US-ML-GOV-01`, `US-DATA-QA-01`, `US-OPS-SLO-01`, `US-OPS-DR-01`, and `US-FE-PERF-01`
+  - Capture any accepted risk with owner and expiry date
+
+- [ ] **Strategic debt-to-gate mapping is validated in sign-off notes**
+  - Contract/API checks mapped to API compatibility debt
+  - Security evidence mapped to security and supply-chain debt
+  - Reliability/observability evidence mapped to SLO, DR, and async reliability debt
+  - Performance evidence mapped to backend/frontend performance debt
+
+### Cross-Reference to Delivery Stories
+- Implementation and sequencing for cloud-governance work remain tracked in `docs/Tech-Debt.md` under `US-CLOUD-*` stories.
+- Strategic cross-stack debt implementation, ownership, priority, and defer policy are tracked in `docs/Tech-Debt.md` Section 8.
 

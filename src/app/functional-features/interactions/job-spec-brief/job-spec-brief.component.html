@@ -1,0 +1,459 @@
+@let view = brief();
+<article class="brief" aria-label="Job specification brief">
+  <header class="brief-header" style="--i: 0">
+      <div class="brief-heading">
+        @if (view.title; as title) {
+          <h3 class="brief-title">
+            <button type="button" class="value-button on-dark" (click)="openEvidence($event, title)"
+              [attr.aria-label]="'Show source for the job title: ' + title.fact.value">
+              {{ title.fact.value }}
+              @if (!title.fact.grounded) {
+                <mat-icon class="verify-icon" aria-hidden="true">warning_amber</mat-icon>
+                <span class="visually-hidden">Verify this detail</span>
+              }
+            </button>
+          </h3>
+        } @else {
+          <h3 class="brief-title">Job specification</h3>
+        }
+        @if (view.roleMeta.length > 0) {
+          <ul class="role-meta" aria-label="Role details">
+            @for (item of view.roleMeta; track item.key) {
+              <li>
+                <button type="button" class="meta-detail" (click)="openEvidence($event, item)"
+                  [attr.aria-label]="'Show source for ' + item.category.label + ': ' + item.fact.value">
+                  <span class="meta-key">{{ item.category.label }}:</span>
+                  <span class="meta-value">{{ item.fact.value }}</span>
+                  @if (!item.fact.grounded) {
+                    <mat-icon class="verify-icon" aria-hidden="true">warning_amber</mat-icon>
+                    <span class="visually-hidden">Verify this detail</span>
+                  }
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <div class="brief-hint"><ng-content select="[briefHint]" /></div>
+      </div>
+
+      <div class="brief-summary">
+        <ng-content select="[briefVerdict]" />
+        <div class="brief-actions"><ng-content select="[briefActions]" /></div>
+      </div>
+  </header>
+
+  @if (!hasFacts()) {
+    <div class="brief-section">
+      <div class="state-block" role="status">
+        <mat-icon aria-hidden="true">find_in_page</mat-icon>
+        <p class="state-title">Nothing was extracted from this spec</p>
+        <p class="state-help">Upload a clearer copy of the job specification to try again.</p>
+      </div>
+    </div>
+  } @else {
+    <div class="brief-metrics" aria-label="Job specification summary">
+      <div class="brief-metric">
+        <span class="metric-value">
+          @if (coverage(); as figures) {
+            {{ figures.strong }} / {{ figures.total }}
+          } @else {
+            {{ view.counts.required }}
+          }
+        </span>
+        <span class="metric-copy">
+          <span class="metric-label">@if (coverage()) { Required covered } @else { Required }</span>
+          @if (coverage(); as figures) {
+            <span class="metric-detail">
+              @if (figures.partial > 0) { {{ figures.partial }} partial }
+              @if (figures.partial > 0 && figures.missing > 0) { &middot; }
+              @if (figures.missing > 0) { {{ figures.missing }} not found }
+              @if (figures.partial === 0 && figures.missing === 0) { All matched }
+            </span>
+          }
+        </span>
+      </div>
+      <div class="brief-metric">
+        <span class="metric-value">{{ view.counts.preferred }}</span>
+        <span class="metric-copy">
+          <span class="metric-label">Preferred</span>
+          <span class="metric-detail">Requirements</span>
+        </span>
+      </div>
+      <div class="brief-metric">
+        <span class="metric-value" [class.metric-value--warning]="view.counts.ungrounded > 0">
+          @if (view.counts.ungrounded > 0) {
+            <mat-icon aria-hidden="true">warning_amber</mat-icon>
+          }
+          {{ view.counts.ungrounded }}
+        </span>
+        <span class="metric-copy">
+          <span class="metric-label">To verify</span>
+          <span class="metric-detail">Unverified facts</span>
+        </span>
+      </div>
+    </div>
+
+    @if (profileFitModalOpen()) {
+      <div class="profile-fit-modal-backdrop" (click)="closeProfileFitModal()">
+        <div class="profile-fit-modal profile-fit-modal--fullscreen" role="dialog" aria-modal="true" aria-label="Profile fit review" (click)="$event.stopPropagation()">
+          <div class="profile-fit-modal__header">
+            <div class="profile-fit-modal__title-wrap">
+              <h4 class="profile-fit-modal__title">Profile fit</h4>
+            </div>
+
+            <div class="profile-fit-modal__status-wrap">
+              <span class="profile-fit-modal__verdict"
+                    [class.profile-fit-modal__verdict--strong]="(verdict()?.label ?? '').toLowerCase().includes('strong')"
+                    [class.profile-fit-modal__verdict--partial]="(verdict()?.label ?? '').toLowerCase().includes('partial')"
+                    [class.profile-fit-modal__verdict--weak]="(verdict()?.label ?? '').toLowerCase().includes('weak')"
+                    [class.profile-fit-modal__verdict--unknown]="!(verdict()?.label ?? '').toLowerCase().includes('strong') && !(verdict()?.label ?? '').toLowerCase().includes('partial') && !(verdict()?.label ?? '').toLowerCase().includes('weak')">
+                {{ verdict()?.label ?? 'Review' }} fit
+              </span>
+            </div>
+
+            <button type="button" class="close-profile-fit-modal" aria-label="Close profile fit review" (click)="closeProfileFitModal()">
+              <mat-icon aria-hidden="true">close</mat-icon>
+            </button>
+          </div>
+
+          <div class="profile-fit-modal__body">
+            <section class="profile-fit-modal__main">
+              @if (verdict(); as fitVerdict) {
+                <p class="profile-fit-modal__summary">{{ fitVerdict.summary }}</p>
+              }
+
+              @if (view.terms.length > 0) {
+                <section class="brief-section" style="--i: 1" aria-label="Work arrangement and terms">
+                  <h4 class="section-title">Work arrangement and terms</h4>
+                  <dl class="terms-grid">
+                    @for (row of view.terms; track row.category.key) {
+                      <div class="term">
+                        <dt>
+                          <span class="term-icon"><mat-icon aria-hidden="true">{{ row.icon }}</mat-icon></span>
+                          <span class="term-label">{{ row.category.label }}</span>
+                          @if (row.items.length > 1) {
+                            <span class="term-count">{{ row.items.length }}</span>
+                          }
+                        </dt>
+                        <dd class="term-values">
+                          @for (item of row.items; track item.key; let last = $last) {
+                            <button type="button" class="value-button term-value" (click)="openEvidence($event, item)"
+                              [attr.aria-label]="'Show source for ' + row.category.label + ': ' + item.fact.value">
+                              {{ item.fact.value }}
+                              @if (!item.fact.grounded) {
+                                <mat-icon class="verify-icon" aria-hidden="true">warning_amber</mat-icon>
+                                <span class="visually-hidden">Verify this detail</span>
+                              }
+                            </button>
+                            @if (!last) {
+                              <span class="term-separator" aria-hidden="true">·</span>
+                            }
+                          }
+                        </dd>
+                      </div>
+                    }
+                  </dl>
+                </section>
+              }
+
+              @if (view.requirements.length > 0) {
+                <section class="brief-section" style="--i: 2" aria-label="Requirements">
+                  <div class="section-title-row">
+                    <h4 class="section-title">Requirements</h4>
+                    @if (editable() && addableCategories().length > 0) {
+                      <button mat-button type="button" class="add-requirement" (click)="startAdding()">
+                        <mat-icon aria-hidden="true">add</mat-icon> Add missed requirement
+                      </button>
+                    }
+                  </div>
+                  @if (adding()) {
+                    <form class="fact-edit-form add-fact-form" (submit)="saveAdd($event)">
+                      <label>
+                        <span>Requirement type</span>
+                        <select [value]="addCategory()" (change)="updateAddCategory($event)">
+                          @for (category of addableCategories(); track category.key) {
+                            <option [value]="category.key">{{ category.label }}</option>
+                          }
+                        </select>
+                      </label>
+                      <label>
+                        <span>Requirement</span>
+                        <input type="text" [value]="addValue()" (input)="updateAddValue($event)" maxlength="2000" required />
+                      </label>
+                      <div class="fact-edit-actions">
+                        <button mat-button type="button" (click)="cancelAdd()">Cancel</button>
+                        <button mat-flat-button type="submit">Add requirement</button>
+                      </div>
+                    </form>
+                  }
+                  <div class="requirements-table-wrap">
+                    <table class="requirements-table" aria-label="Role requirements and match status">
+                      <thead>
+                        <tr>
+                          <th scope="col">Requirement</th>
+                          <th scope="col">Priority</th>
+                          <th scope="col">Match</th>
+                          <th scope="col">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (tier of view.requirements; track tier.level) {
+                          @for (item of tier.items; track item.key) {
+                            @let status = statusFor(item);
+                            <tr class="requirements-table-row" [attr.data-priority]="tier.level.toLowerCase()" (click)="openEvidence($event, item)" tabindex="0"
+                              (keydown.enter)="openEvidence($event, item)" (keydown.space)="openEvidence($event, item)">
+                              <td class="requirements-table__requirement">
+                                <button type="button" class="requirement-inline-link" [attr.aria-label]="requirementLabel(item)" (click)="openEvidence($event, item)">
+                                  <span class="requirement-inline-value">{{ item.fact.value }}</span>
+                                  @if (!item.fact.grounded) {
+                                    <mat-icon class="requirement-warning" aria-hidden="true">warning_amber</mat-icon>
+                                  }
+                                </button>
+                              </td>
+                              <td>
+                                <span class="requirements-priority" [class.priority-required]="tier.level === 'REQUIRED'" [class.priority-preferred]="tier.level === 'PREFERRED'">
+                                  {{ tier.level === 'REQUIRED' ? 'Required' : tier.level === 'PREFERRED' ? 'Preferred' : 'Other' }}
+                                </span>
+                              </td>
+                              <td>
+                                <span class="requirement-indicator" [class.match-strong]="status === 'strong'"
+                                  [class.match-partial]="status === 'partial'" [class.match-missing]="status === 'missing'"
+                                  [class.match-unknown]="status === 'unknown'" [class.match-unchecked]="!status"
+                                  aria-hidden="true"></span>
+                              </td>
+                              <td>
+                                <span class="requirement-status" [class]="status ? 'status-' + status : 'status-unchecked'">
+                                  {{ status ? statusLabel(status) : 'Not assessed' }}
+                                </span>
+                              </td>
+                            </tr>
+                          }
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              }
+
+              @if (gaps().length > 0) {
+                <div class="fit-detail-block">
+                  <h5>Gaps to review</h5>
+                  <div class="fit-gap-table-wrap">
+                    <table class="fit-gap-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Requirement</th>
+                          <th scope="col">Gap</th>
+                          <th scope="col">Suggested action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (gap of gaps(); track gap.factId) {
+                          <tr>
+                            <td class="fit-gap-requirement">{{ gap.requirement }}</td>
+                            <td>{{ gap.explanation }}</td>
+                            <td class="fit-gap-action">{{ gap.suggestedAction }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              }
+
+              @if (view.responsibilities.length > 0) {
+                <section class="brief-section" style="--i: 3" aria-label="Responsibilities">
+                  <h4 class="section-title">Responsibilities</h4>
+                  <ul class="responsibility-list">
+                    @for (item of visibleResponsibilities(); track item.key) {
+                      <li>
+                        <mat-icon class="bullet" aria-hidden="true">chevron_right</mat-icon>
+                        <span class="responsibility-text" [class.unverified]="!item.fact.grounded">{{ item.fact.value }}</span>
+                        <button mat-icon-button type="button" class="info-button" (click)="openEvidence($event, item)"
+                          [attr.aria-label]="'Show source for responsibility: ' + item.fact.value">
+                          <mat-icon>{{ item.fact.grounded ? 'info_outline' : 'warning_amber' }}</mat-icon>
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                  @if (hiddenResponsibilityCount() > 0) {
+                    <button mat-button type="button" class="show-all" (click)="toggleResponsibilities()"
+                      [attr.aria-expanded]="showAllResponsibilities()">
+                      {{ showAllResponsibilities() ? 'Show fewer' : 'Show all ' + view.responsibilities.length }}
+                    </button>
+                  }
+                </section>
+              }
+
+              @if (interviewTips().length > 0) {
+                <div class="fit-detail-block">
+                  <h5>Interview preparation</h5>
+                  <ul class="interview-tip-list">
+                    @for (tip of interviewTips(); track tip) {
+                      <li>{{ tip }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+            </section>
+
+            <aside class="profile-fit-modal__sidebar" aria-label="Profile fit actions and signals">
+              <div class="profile-fit-modal__panel">
+                <h5>Quick action</h5>
+                <div class="profile-fit-modal__actions">
+                  <button mat-flat-button type="button" class="modal-primary-action" (click)="emitAction('confirm'); closeProfileFitModal()">
+                    Confirm spec
+                  </button>
+                  <button mat-button type="button" class="modal-secondary-action" (click)="closeProfileFitModal()">
+                    Keep reviewing
+                  </button>
+                </div>
+              </div>
+
+              <div class="profile-fit-modal__panel">
+                <h5>Signals</h5>
+                <div class="fit-chart" aria-label="Profile fit trend chart">
+                  <span style="height: 48%"></span>
+                  <span style="height: 62%"></span>
+                  <span style="height: 58%"></span>
+                  <span style="height: 80%"></span>
+                  <span style="height: 92%"></span>
+                  <span style="height: 70%"></span>
+                </div>
+              </div>
+
+              <div class="profile-fit-modal__panel">
+                <h5>Suggested next actions</h5>
+                <ul class="modal-next-actions">
+                  <li>Inquire about missing skills</li>
+                  <li>Ask for flexibility on location</li>
+                  <li>Share evidence for recent platform work</li>
+                </ul>
+              </div>
+            </aside>
+          </div>
+
+          <div class="profile-fit-modal__footer">
+            @if (!reviewed()) {
+              <button mat-button type="button" class="review-button" (click)="emitAction('confirm'); closeProfileFitModal()">
+                Confirm spec
+              </button>
+            }
+            <button mat-button type="button" class="secondary-modal-action" (click)="closeProfileFitModal()">Close</button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <div class="brief-body">
+      @if (view.other.length > 0) {
+        <section class="brief-section" style="--i: 4" aria-label="Other details">
+          <h4 class="section-title">Other details</h4>
+          <dl class="terms-grid">
+            @for (row of view.other; track row.category.key) {
+              <div class="term">
+                <dt>
+                  <span class="term-icon"><mat-icon aria-hidden="true">{{ row.icon }}</mat-icon></span>
+                  <span class="term-label">{{ row.category.label }}</span>
+                  @if (row.items.length > 1) {
+                    <span class="term-count">{{ row.items.length }}</span>
+                  }
+                </dt>
+                <dd class="term-values">
+                  @for (item of row.items; track item.key; let last = $last) {
+                    <button type="button" class="value-button term-value" (click)="openEvidence($event, item)"
+                      [attr.aria-label]="'Show source for ' + row.category.label + ': ' + item.fact.value">
+                      {{ item.fact.value }}
+                      @if (!item.fact.grounded) {
+                        <mat-icon class="verify-icon" aria-hidden="true">warning_amber</mat-icon>
+                        <span class="visually-hidden">Verify this detail</span>
+                      }
+                    </button>
+                    @if (!last) {
+                      <span class="term-separator" aria-hidden="true">·</span>
+                    }
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
+    </div>
+  }
+</article>
+
+<p-popover [style]="{ width: 'min(26rem, 92vw)' }" appendTo="body">
+  @if (selected(); as item) {
+    <div class="evidence">
+      <p class="evidence-kicker">{{ item.category.label }}</p>
+      <p class="evidence-value">{{ item.fact.value }}</p>
+
+      <section class="evidence-block" aria-label="From the job spec">
+        <h5>From the job spec</h5>
+        @if (item.fact.grounded && item.fact.evidenceSnippet) {
+          <blockquote>{{ item.fact.evidenceSnippet }}</blockquote>
+        } @else {
+          <p class="evidence-warning">
+            <mat-icon aria-hidden="true">warning_amber</mat-icon>
+            Not found in the document. Verify this detail against the original spec.
+          </p>
+        }
+        @if (item.fact.minYears != null) {
+          <p class="evidence-meta">Minimum experience: {{ item.fact.minYears }} years</p>
+        }
+      </section>
+
+      @if (selectedMatch(); as match) {
+        <section class="evidence-block" aria-label="From your profile">
+          <h5>From your profile</h5>
+          <p class="match-summary" [class]="'match-summary status-' + match.status">
+            <mat-icon aria-hidden="true">{{ statusIcon(match.status) }}</mat-icon>
+            {{ statusLabel(match.status) }}@if (match.summary) {: {{ match.summary }}}
+          </p>
+          @if (match.profileEvidence; as evidence) {
+            @if (evidence.length > 0) {
+              <ul class="profile-evidence">
+                @for (entry of evidence; track $index) {
+                  <li>
+                    <strong>{{ entry.label }}</strong>
+                    @if (entry.dateRange) {
+                      <span>{{ entry.dateRange }}</span>
+                    }
+                    @if (entry.derivedYears != null) {
+                      <span>about {{ entry.derivedYears }} years</span>
+                    }
+                    @if (entry.snippet) {
+                      <small>{{ entry.snippet }}</small>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          }
+        </section>
+      }
+
+      @if (editable() && item.fact.id) {
+        <div class="evidence-actions">
+          @if (!editing()) {
+            <button mat-button type="button" (click)="startEditing()">Edit</button>
+            <button mat-button type="button" (click)="emitAction('remove')">Remove</button>
+          }
+        </div>
+      }
+      @if (editing()) {
+        <form class="fact-edit-form" (submit)="saveEdit($event)">
+          <label>
+            <span>Correct this detail</span>
+            <input type="text" [value]="editValue()" (input)="updateEditValue($event)" maxlength="2000" required />
+          </label>
+          <div class="fact-edit-actions">
+            <button mat-button type="button" (click)="cancelEdit()">Cancel</button>
+            <button mat-flat-button type="submit">Save correction</button>
+          </div>
+        </form>
+      }
+    </div>
+  }
+</p-popover>

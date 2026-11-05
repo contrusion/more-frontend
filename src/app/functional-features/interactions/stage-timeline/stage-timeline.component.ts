@@ -45,6 +45,22 @@ export class StageTimelineComponent {
     }));
   });
 
+  readonly currentToneCss = computed(() => {
+    switch (this.steps().find(step => step.current)?.tone ?? 'neutral') {
+      case 'success':
+        return 'var(--color-success-text)';
+      case 'info':
+        return 'var(--color-accent-hover)';
+      case 'warning':
+        return 'var(--color-warning-text)';
+      case 'danger':
+        return 'var(--color-danger-text)';
+      case 'neutral':
+      default:
+        return 'var(--color-neutral-text)';
+    }
+  });
+
   private inferRange(steps: ActivityTimelineStep[], index: number): string | null {
     const from = [...steps.slice(0, index)].reverse().find(step => step.reachedAt)?.reachedAt;
     const to = steps.slice(index + 1).find(step => step.reachedAt)?.reachedAt;

@@ -102,6 +102,297 @@ Approach:
 - Progressive rendering: snapshot first, detailed rationale second.
 - Graceful fallback UI when intelligence payload fails.
 
+## 3.6 Gmail Push Notifications and Real-Time Email Sync
+This capability is the production-scale enhancement for inbox responsiveness: instead of relying on login-time or periodic sync, Gmail emits webhook notifications when the user mailbox changes. This reduces delay, reduces redundant polling, and keeps intelligence fresh without forcing a full mailbox scan on every user action.
+
+### Overview
+Gmail Push Notifications allow real-time email sync by receiving webhook notifications from Google when new emails arrive, eliminating the need for polling or manual sync triggers.
+
+### Architecture
+
+```text
+┌─────────────┐         ┌──────────────┐         ┌─────────────┐
+│   Gmail     │ ─────>  │  Google Pub/ │ ─────>  │  Your API   │
+│   Account   │  Event  │  Sub Topic   │  Webhook│  Endpoint   │
+└─────────────┘         └──────────────┘         └─────────────┘
+                                                         │
+                                                         ▼
+                                                  ┌─────────────┐
+                                                  │  Trigger    │
+                                                  │  Email Sync │
+                                                  └─────────────┘
+```
+
+### Flow
+1. User connects Gmail via OAuth.
+2. Backend sends a Gmail `watch()` request for the mailbox.
+3. Google monitors the inbox for changes.
+4. When a new email arrives, Google publishes a message to Pub/Sub.
+5. Pub/Sub calls the configured webhook endpoint.
+6. Backend triggers an email sync for that user.
+7. Frontend sees new interactions in near real time.
+
+### Implementation Steps
+
+#### 1. Google Cloud Setup
+Enable the required APIs:
+
+```bash
+gcloud services enable pubsub.googleapis.com
+gcloud services enable gmail.googleapis.com
+```
+
+Create the Pub/Sub topic:
+
+```bash
+gcloud pubsub topics create gmail-notifications
+```
+
+Grant Gmail permission to publish:
+
+```bash
+gcloud pubsub topics add-iam-policy-binding gmail-notifications \
+  --member=serviceAccount:gmail-api-push@system.gserviceaccount.com \
+  --role=roles/pubsub.publisher
+```
+
+Create the push subscription:
+
+```bash
+gcloud pubsub subscriptions create gmail-notifications-sub \
+  --topic=gmail-notifications \
+  --push-endpoint=https://your-domain.com/api/webhooks/gmail \
+  --push-auth-service-account=your-service-account@project.iam.gserviceaccount.com
+```
+
+#### 2. Backend Implementation
+When a user connects Gmail, start watching the mailbox and persist the watch state:
+
+```java
+@Service
+public class GmailWatchService {
+
+    private final Gmail gmailClient;
+
+    public WatchResponse startWatching(String userId, String accessToken) throws IOException {
+        Gmail gmail = createGmailClient(accessToken);
+
+        WatchRequest watchRequest = new WatchRequest()
+            .setTopicName("projects/your-project-id/topics/gmail-notifications")
+            .setLabelIds(Collections.singletonList("INBOX"))
+            .setLabelFilterAction("include");
+
+        WatchResponse response = gmail.users()
+            .watch(userId, watchRequest)
+            .execute();
+
+        saveWatchState(userId, response.getHistoryId(), response.getExpiration());
+        return response;
+    }
+
+    @Scheduled(cron = "0 0 0 */6 * *")
+    public void renewAllWatches() {
+        List<UserEmailToken> tokens = userEmailTokenRepository.findAll();
+
+        for (UserEmailToken token : tokens) {
+            try {
+                startWatching(token.getUserId(), token.getAccessToken());
+                log.info("Renewed Gmail watch for user: {}", token.getUserId());
+            } catch (Exception e) {
+                log.error("Failed to renew watch for user: {}", token.getUserId(), e);
+            }
+        }
+    }
+}
+```
+
+Receive the Pub/Sub webhook and trigger a user sync asynchronously:
+
+```java
+@RestController
+@RequestMapping("/api/webhooks")
+@Slf4j
+public class GmailWebhookController {
+
+    private final EmailSyncOrchestrator syncOrchestrator;
+
+    @PostMapping("/gmail")
+    public ResponseEntity<Void> handleGmailNotification(@RequestBody PubSubMessage message) {
+        try {
+            String decodedData = new String(
+                Base64.getDecoder().decode(message.getMessage().getData()),
+                StandardCharsets.UTF_8
+            );
+
+            GmailNotification notification = objectMapper.readValue(decodedData, GmailNotification.class);
+            String emailAddress = notification.getEmailAddress();
+            Long historyId = notification.getHistoryId();
+
+            UserEmailToken token = userEmailTokenRepository
+                .findByEmailAddress(emailAddress)
+                .orElseThrow(() -> new RuntimeException("User not found for email: " + emailAddress));
+
+            CompletableFuture.runAsync(() -> {
+                try {
+                    syncOrchestrator.syncGmailForUser(token.getUserId());
+                } catch (Exception e) {
+                    log.error("Failed to sync emails for user: {}", token.getUserId(), e);
+                }
+            });
+
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            log.error("Failed to process Gmail notification", e);
+            return ResponseEntity.status(500).build();
+        }
+    }
+}
+```
+
+#### 3. Security Configuration
+Webhook traffic must be validated as Google-originated traffic, not trusted because the endpoint is public.
+
+```java
+@Component
+public class PubSubTokenValidator {
+    public boolean validatePubSubToken(String authHeader) {
+        try {
+            String token = authHeader.replace("Bearer ", "");
+            GoogleIdToken idToken = GoogleIdToken.parse(new JacksonFactory(), token);
+            return idToken.verifyIssuer("accounts.google.com") &&
+                   idToken.verifyAudience(Collections.singleton("your-project-id"));
+        } catch (Exception e) {
+            log.error("Invalid Pub/Sub token", e);
+            return false;
+        }
+    }
+}
+```
+
+Production endpoint security should use Pub/Sub JWT validation and restricted webhook routing.
+
+#### 4. Database Schema Update
+Add watch state tracking to the mailbox token record:
+
+```sql
+ALTER TABLE api.user_email_tokens
+ADD COLUMN watch_history_id BIGINT,
+ADD COLUMN watch_expiration TIMESTAMP WITH TIME ZONE;
+
+CREATE INDEX idx_user_email_tokens_email ON api.user_email_tokens(email_address);
+```
+
+### Benefits
+- Real-time sync for new email events.
+- No polling loop for idle users.
+- Reduced Gmail API calls and quota usage.
+- Better user experience when intelligence is refreshed quickly.
+- Scales cleanly because Google handles the watch lifecycle.
+
+### Challenges and Considerations
+#### Watch Expiration
+- Gmail watch expires after 7 days.
+- Renewal must run on a scheduled background job.
+- Renewal failures must be retried safely and monitored.
+
+#### Webhook Endpoint Requirements
+- Endpoint must be HTTPS.
+- Response must be returned within 10 seconds.
+- Duplicate notifications must be tolerated because Google can retry.
+
+#### Local Development and Testing
+- Public HTTPS is required for real webhook testing.
+- Use ngrok or a staging environment for local validation.
+- Mock Pub/Sub notifications for deterministic local testing.
+
+#### Cost
+- Pub/Sub costs are low for most workloads.
+- Gmail API quota still counts against usage.
+
+#### User Disconnection
+- Unwatch on revocation.
+- Clean up subscription state for deleted users.
+
+### Fallback Strategy
+When push notifications fail, fall back to:
+1. sync on login
+2. periodic sync every 30-60 minutes while the user remains active
+3. manual sync as a user-initiated recovery path
+
+Store the last sync timestamp and trigger source:
+
+```java
+enum SyncTrigger {
+    LOGIN,
+    PUSH_NOTIFICATION,
+    PERIODIC,
+    MANUAL
+}
+```
+
+### Implementation Timeline
+#### Phase 3A (MVP)
+- sync on login
+- optional manual sync
+
+#### Phase 3B (Enhancement)
+- periodic background sync
+- improved error handling
+
+#### Phase 4 (Advanced real-time)
+- Gmail push notifications
+- Pub/Sub integration
+- watch renewal automation
+- production HTTPS deployment
+
+### Testing Plan
+#### Local Development
+```bash
+ngrok http 8081
+
+gcloud pubsub subscriptions create gmail-notifications-test \
+  --topic=gmail-notifications \
+  --push-endpoint=https://abc123.ngrok.io/api/webhooks/gmail
+```
+
+#### Simulate Notification
+```bash
+gcloud pubsub topics publish gmail-notifications \
+  --message='{"emailAddress":"test@gmail.com","historyId":12345}'
+```
+
+#### Monitor Logs
+- Confirm the webhook is received.
+- Confirm the sync pipeline triggers for the correct user.
+- Confirm duplicate or retry notifications remain safe.
+
+### Production Checklist
+- [ ] HTTPS endpoint configured
+- [ ] Pub/Sub topic created in production GCP project
+- [ ] Service account with proper permissions
+- [ ] Push subscription pointing to production API
+- [ ] JWT validation enabled
+- [ ] Watch renewal scheduled job deployed
+- [ ] Monitoring and alerting active
+- [ ] Database indexes created
+- [ ] Error handling and retry logic tested
+- [ ] Load testing with simulated notifications
+
+### References
+- Gmail API Push Notifications
+- Google Cloud Pub/Sub
+- Watch Request Documentation
+- Pub/Sub Push Authentication
+
+### Operational Notes
+- Watch requests are per user mailbox, not global.
+- Each watch has a unique `historyId` and must be tracked.
+- Use `historyId` to fetch only new changes.
+- Rate-limit webhook endpoints to avoid abuse.
+- Log notifications for debugging and audit trail.
+
+Status: Documented as a production enhancement for mailbox freshness and near-real-time intelligence updates.
+
 ## 4. Access and Governance Model
 - Candidate/Recruiter interactions access remains available across environments unless explicitly toggled.
 - Admin interactions access controlled by policy flags and role-scoped guards.

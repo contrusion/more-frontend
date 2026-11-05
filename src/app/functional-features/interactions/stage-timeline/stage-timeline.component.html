@@ -1,5 +1,5 @@
 <div class="stage-timeline-scroll">
-<ol class="stage-timeline" [attr.aria-label]="ariaLabel()" [style.--stage-count]="steps().length">
+<ol class="stage-timeline" [attr.aria-label]="ariaLabel()" [style.--stage-count]="steps().length" [style.--timeline-tone]="currentToneCss()">
   @for (step of displaySteps(); track $index) {
     <li
       class="stage-item"

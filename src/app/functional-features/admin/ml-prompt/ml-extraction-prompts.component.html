@@ -1,0 +1,223 @@
+<div class="mlp-page">
+  <header class="mlp-header">
+    <div class="mlp-header__content">
+      <div class="mlp-header__text">
+        <h1 id="extraction-title">{{ title() }}</h1>
+        <p>Configure the model instructions and output categories for this extraction task.</p>
+      </div>
+      <div class="mlp-header__aside">
+        @if (config(); as current) {
+          <span class="header-status">
+            <span class="header-status__label">Running</span>
+            <p-tag [value]="current.runningVersion === null ? 'none' : 'v' + current.runningVersion" severity="info"></p-tag>
+          </span>
+          <span class="header-status">
+            <span class="header-status__label">Latest published</span>
+            <p-tag [value]="current.publishedVersion === null ? 'none' : 'v' + current.publishedVersion" severity="secondary"></p-tag>
+          </span>
+          @if (current.restartPending) {
+            <p-tag value="Restart pending" severity="warn"></p-tag>
+          }
+          @if (current.unpublishedChanges) {
+            <p-tag value="Unpublished changes" severity="warn"></p-tag>
+          } @else {
+            <p-tag value="Draft matches published" severity="success"></p-tag>
+          }
+        }
+        <button pButton type="button" label="Refresh" icon="pi pi-refresh" class="p-button-outlined header-refresh"
+                [disabled]="loading()" (click)="loadConfig()"></button>
+        <button pButton type="submit" form="extraction-form" label="Save draft" icon="pi pi-save"
+          [disabled]="!config() || saving() || publishing() || (tab() !== 'prompt' && tab() !== 'labels')"
+          [loading]="saving()"></button>
+        <button pButton type="button" label="Publish" icon="pi pi-cloud-upload"
+                [disabled]="!canPublish() || saving() || publishing()" [loading]="publishing()"
+                (click)="publish()"></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mlp-body">
+    @if (errors().length > 0) {
+      <div class="error-banner" role="alert">
+        @for (message of errors(); track $index) { <div>{{ message }}</div> }
+      </div>
+    }
+    @if (successMessage(); as message) {
+      <div class="success-banner" role="status">{{ message }}</div>
+    }
+    @if (!loading() && !config()) {
+      <div class="state-block" role="alert">
+        <p class="state-block__title">Extraction configuration is unavailable.</p>
+        <p>Retry loading this extraction configuration.</p>
+        <button pButton type="button" label="Try again" icon="pi pi-refresh" class="p-button-outlined"
+                (click)="loadConfig()"></button>
+      </div>
+    }
+
+    @if (config(); as current) {
+      @if (current.validationErrors.length > 0) {
+        <div class="warning-banner" role="alert">
+          <strong>This draft needs attention before it can be published:</strong>
+          <ul class="issue-list">
+            @for (issue of current.validationErrors; track $index) { <li>{{ issue }}</li> }
+          </ul>
+        </div>
+      }
+    }
+
+    <form id="extraction-form" [formGroup]="form" (ngSubmit)="saveDraft()">
+      <div class="filter-section">
+        <div class="filter-bar" role="tablist" aria-label="Extraction configuration sections">
+          @for (item of tabs; track item.id) {
+            <button type="button" class="filter-pill" role="tab"
+                  [id]="'extraction-tab-' + item.id"
+                    [class.filter-pill--active]="tab() === item.id"
+                    [attr.aria-selected]="tab() === item.id"
+                  aria-controls="extraction-tab-panel"
+                    (click)="selectTab(item.id)">{{ item.label }}</button>
+          }
+        </div>
+      </div>
+
+      <section id="extraction-tab-panel" class="panel extraction-panel" role="tabpanel"
+           [attr.aria-labelledby]="'extraction-tab-' + tab()">
+        @if (loading()) {
+          <div class="state-block" role="status"><div class="spinner"></div><p>Loading extraction configuration…</p></div>
+        } @else if (config()) {
+          @switch (tab()) {
+            @case ('prompt') {
+              <section id="extraction-tab-prompt" class="extraction-section">
+                <h2 class="panel-title">Prompt text</h2>
+                <p class="panel-hint">Instructions given to the model before task-specific output requirements are appended.</p>
+                <label class="field-label" for="extraction-instructions">Instructions</label>
+                <textarea pTextarea id="extraction-instructions" rows="12" formControlName="instructions"></textarea>
+                @if (form.controls.instructions.invalid && form.controls.instructions.touched) {
+                  <span class="field-error">Instructions are required.</span>
+                }
+              </section>
+            }
+            @case ('labels') {
+              <section id="extraction-tab-labels" class="extraction-section" aria-labelledby="categories-title">
+                <div class="category-heading">
+                  <div>
+                    <h2 class="panel-title" id="categories-title">Extraction labels</h2>
+                    <p class="panel-hint">Edit each category description and enabled state. Schema metadata is read-only.</p>
+                  </div>
+                  <span class="category-count">{{ categoryForms.length }} labels</span>
+                </div>
+                @if (categoryForms.length === 0) {
+                  <p class="empty-hint">No extraction labels are configured for this task.</p>
+                } @else {
+                  <div class="category-list" formArrayName="categories">
+                    @for (category of categoryForms.controls; track category.controls.key.value; let i = $index) {
+                      <article class="category-row" [formGroup]="category">
+                        <div class="category-summary">
+                          <div class="category-title-line">
+                            <h3>{{ category.controls.displayName.value }}</h3>
+                            <code>{{ category.controls.key.value }}</code>
+                          </div>
+                          <dl class="category-metadata">
+                            <div><dt>Value type</dt><dd>{{ category.controls.valueType.value }}</dd></div>
+                            <div><dt>Semantic role</dt><dd>{{ category.controls.semanticRole.value }}</dd></div>
+                            @if (family() === 'JOB_SPEC') {
+                              <div><dt>Group</dt><dd>{{ category.controls.group.value }}</dd></div>
+                              <div><dt>Requirement level</dt><dd>{{ category.controls.requirementLevel.value }}</dd></div>
+                              <div><dt>Match type</dt><dd>{{ category.controls.matchType.value }}</dd></div>
+                            }
+                          </dl>
+                        </div>
+                        <div class="category-edit">
+                          <label class="field-label" [for]="'category-description-' + i">Description</label>
+                          <textarea pTextarea [id]="'category-description-' + i" rows="2" formControlName="description"></textarea>
+                          @if (category.controls.description.invalid && category.controls.description.touched) {
+                            <span class="field-error">Enter a description for this extraction label.</span>
+                          }
+                          <div class="checkbox-row">
+                            <p-checkbox [inputId]="'category-enabled-' + i" formControlName="enabled" [binary]="true"></p-checkbox>
+                            <label [for]="'category-enabled-' + i">Enabled</label>
+                          </div>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                }
+              </section>
+            }
+            @case ('preview') {
+              <section id="extraction-tab-preview" class="extraction-section">
+                <h2 class="panel-title">Rendered extraction prompt</h2>
+                <p class="panel-hint">Shows the saved draft instructions, enabled labels, and runtime task guidance. Source content is added when extraction runs.</p>
+                @if (previewLoading()) {
+                  <div class="state-block" role="status"><div class="spinner"></div><p>Rendering preview…</p></div>
+                } @else {
+                  @if (preview(); as currentPreview) {
+                    @if (currentPreview.validationErrors.length > 0) {
+                      <div class="warning-banner" role="alert">
+                        <ul class="issue-list">
+                          @for (issue of currentPreview.validationErrors; track $index) { <li>{{ issue }}</li> }
+                        </ul>
+                      </div>
+                    }
+                    <pre class="prompt-preview mono">{{ currentPreview.prompt }}</pre>
+                  } @else {
+                    <div class="state-block" role="alert">
+                      <p class="state-block__title">Preview is unavailable.</p>
+                      <button pButton type="button" label="Try again" icon="pi pi-refresh" class="p-button-outlined"
+                              (click)="loadPreview()"></button>
+                    </div>
+                  }
+                }
+              </section>
+            }
+            @case ('versions') {
+              <section id="extraction-tab-versions" class="extraction-section">
+                <h2 class="panel-title">Published versions</h2>
+                <p class="panel-hint">Restoring a version copies it into the draft; it does not change the running configuration.</p>
+                @if (versionsLoading()) {
+                  <div class="state-block" role="status"><div class="spinner"></div><p>Loading versions…</p></div>
+                } @else if (versions().length === 0) {
+                  <p class="empty-hint">Nothing has been published yet. Publish the draft to create version 1.</p>
+                } @else {
+                  <ul class="row-list">
+                    @for (version of versions(); track version.id) {
+                      <li class="row">
+                        <div class="row-body">
+                          <span class="row-title">
+                            Version {{ version.versionNumber }}
+                            @if (version.running) { <p-tag value="Running" severity="success"></p-tag> }
+                          </span>
+                          <span class="row-text">
+                            {{ version.publishedAt | date: 'medium' }}
+                            @if (version.publishedBy) { by {{ version.publishedBy }} }
+                          </span>
+                          @if (version.note) { <span class="row-text">{{ version.note }}</span> }
+                        </div>
+                        <div class="row-actions">
+                          <button pButton type="button" label="View" icon="pi pi-eye" class="p-button-sm p-button-text"
+                                  (click)="viewVersion(version)"></button>
+                          <button pButton type="button" label="Restore to draft" icon="pi pi-history"
+                                  class="p-button-sm p-button-text" [disabled]="restoring()"
+                                  (click)="restore(version)"></button>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                  @if (selectedVersion(); as selected) {
+                    <div class="version-view">
+                      <div class="version-view-head">
+                        <h3 class="panel-title">Version {{ selected.version.versionNumber }} prompt</h3>
+                        <button pButton type="button" label="Close" class="p-button-sm p-button-text"
+                                (click)="closeVersion()"></button>
+                      </div>
+                      <pre class="prompt-preview mono">{{ selected.renderedPrompt }}</pre>
+                    </div>
+                  }
+                }
+              </section>
+            }
+          }
+        }
+      </section>
+    </form>
+  </div>
+</div>

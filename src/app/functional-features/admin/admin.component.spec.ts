@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Router, provideRouter } from '@angular/router';
+import { Router, Routes, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AdminComponent } from './admin.component';
 import { MlPromptService } from './ml-prompt/ml-prompt.service';
@@ -13,8 +13,21 @@ describe('AdminComponent', () => {
   let featureFlags: jasmine.SpyObj<FeatureFlagsService>;
   const unreviewedCount = signal(0);
 
-  const routes = ['dashboard', 'users', 'companies', 'challenges', 'outreach-ml', 'ml-prompt', 'ml-unknown-review']
-    .map(path => ({ path: `admin/${path}`, children: [] }));
+  const routes: Routes = [{
+    path: 'admin',
+    children: [
+      ...['dashboard', 'users', 'companies', 'challenges', 'outreach-ml', 'ml-unknown-review']
+        .map(path => ({ path, children: [] })),
+      { path: 'ml-prompt', redirectTo: 'ml/classification/email', pathMatch: 'full' },
+      {
+        path: 'ml',
+        children: [
+          { path: 'classification', children: [{ path: 'email', children: [] }] },
+          { path: 'extraction', children: [{ path: 'job-spec', children: [] }, { path: 'opportunity-email', children: [] }] }
+        ]
+      }
+    ]
+  }];
 
   beforeEach(async () => {
     service = jasmine.createSpyObj('MlPromptService', ['getUnknownSummary'], { unreviewedCount });
@@ -53,23 +66,29 @@ describe('AdminComponent', () => {
   it('refreshes the count after each navigation', async () => {
     service.getUnknownSummary.calls.reset();
 
-    await goTo('/admin/ml-prompt');
+    await goTo('/admin/ml/classification/email');
 
     expect(service.getUnknownSummary).toHaveBeenCalled();
   });
 
-  it('shows only the Platform Operations pages in the rail on an ML page', async () => {
+  it('redirects the previous prompt URL to Email Classification', async () => {
     await goTo('/admin/ml-prompt');
 
-    expect(railLabels()).toEqual(['Companies', 'Challenges', 'ML Data', 'Prompt', 'Review', 'Events']);
+    expect(router.url).toBe('/admin/ml/classification/email');
+  });
+
+  it('shows only the Platform Operations pages in the rail on an ML task page', async () => {
+    await goTo('/admin/ml/classification/email');
+
+    expect(railLabels()).toEqual(['Companies', 'Challenges', 'ML Data', 'Email Class', 'Job Spec', 'Opportunity', 'Review', 'Events']);
   });
 
   it('hides Events from the rail while the events flag is off', async () => {
     featureFlags.isInteractionsEventsEnabled.and.returnValue(false);
 
-    await goTo('/admin/ml-prompt');
+    await goTo('/admin/ml/classification/email');
 
-    expect(railLabels()).toEqual(['Companies', 'Challenges', 'ML Data', 'Prompt', 'Review']);
+    expect(railLabels()).toEqual(['Companies', 'Challenges', 'ML Data', 'Email Class', 'Job Spec', 'Opportunity', 'Review']);
   });
 
   it('has no rail on the Overview page', async () => {
@@ -85,9 +104,9 @@ describe('AdminComponent', () => {
   });
 
   it('marks the current page active and navigates to a rail page', async () => {
-    await goTo('/admin/ml-prompt');
+    await goTo('/admin/ml/classification/email');
 
-    expect(fixture.componentInstance.isActive('/admin/ml-prompt')).toBeTrue();
+    expect(fixture.componentInstance.isActive('/admin/ml/classification/email')).toBeTrue();
     expect(fixture.componentInstance.isActive('/admin/companies')).toBeFalse();
 
     fixture.componentInstance.navigate('/admin/companies');
@@ -97,13 +116,13 @@ describe('AdminComponent', () => {
   });
 
   it('shows no badge when nothing is waiting for review', async () => {
-    await goTo('/admin/ml-prompt');
+    await goTo('/admin/ml/classification/email');
 
     expect(badge()).toBeNull();
   });
 
   it('shows how many messages are waiting for review', async () => {
-    await goTo('/admin/ml-prompt');
+    await goTo('/admin/ml/classification/email');
     unreviewedCount.set(4);
     fixture.detectChanges();
 
@@ -111,7 +130,7 @@ describe('AdminComponent', () => {
   });
 
   it('caps a large count', async () => {
-    await goTo('/admin/ml-prompt');
+    await goTo('/admin/ml/classification/email');
     unreviewedCount.set(250);
     fixture.detectChanges();
 

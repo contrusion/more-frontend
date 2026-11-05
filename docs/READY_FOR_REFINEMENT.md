@@ -1,3 +1,260 @@
+## Spec-Driven Development Playbook
+
+### Why this lives here
+- Use this document for refinement-time behavior specs.
+- Keep `docs/Tech-Debt.md` focused on debt stories, sequencing, and ownership.
+- Keep `docs/PRODUCTION_READINESS.md` focused on release gates and operational evidence.
+
+### Definition
+Spec-driven development means every implementation story starts with an explicit behavior contract before coding, then code, tests, and release evidence trace back to that contract.
+
+### Required refinement artifact for each story
+Create a `Spec ID` block for each story before implementation.
+
+Template:
+
+```markdown
+Spec ID: SPEC-<AREA>-<NN>
+Story Link: <US-...>
+Owner Lane: <team>
+Status: Draft | Approved | Implemented | Verified
+
+1. Scope
+- In scope:
+- Out of scope:
+
+2. Functional Contract
+- Input rules:
+- Output rules:
+- State transitions:
+
+3. API Contract (when applicable)
+- Endpoint(s):
+- Query/body schema:
+- Response envelope:
+- Error contract:
+
+4. UX Contract (when applicable)
+- Loading/empty/error/success behavior:
+- Accessibility behavior:
+- Responsive behavior:
+
+5. Security and Compliance
+- AuthN/AuthZ requirements:
+- Sensitive data handling:
+- Audit/trace requirements:
+
+6. Non-Functional Constraints
+- Performance target(s):
+- Reliability target(s):
+- Observability requirements:
+
+7. Query Strategy Decision (when data-heavy)
+- Chosen pattern: JPQL/Specification | CTE | Stored procedure
+- Rationale:
+- Evidence required (EXPLAIN plan, benchmark, etc.):
+
+8. Test Plan
+- Unit tests:
+- Integration/API contract tests:
+- E2E/critical-path tests:
+- Negative/failure tests:
+
+9. Release Evidence Mapping
+- Required CI artifacts:
+- Required sign-off links:
+- Production readiness checklist rows impacted:
+
+10. Traceability
+- Related debt story:
+- Related phase plan item:
+- Related release gate(s):
+```
+
+### Worked example
+
+Spec ID: SPEC-TABLE-01  
+Story Link: US-BE-DBQ-01  
+Owner Lane: Backend platform/data + frontend platform  
+Status: Draft
+
+1. Scope
+- In scope: recruiter job-ads list query strategy hardening to support stable page/size/sort/filter contract and count metadata.
+- Out of scope: create/edit/publish job-ad write workflows.
+
+2. Functional Contract
+- Given the same filter/sort inputs, returned page content order is deterministic.
+- Page resets to first page when filter/search inputs change.
+- Application counts attached to each row are accurate for the same snapshot.
+
+3. API Contract
+- Endpoint(s): recruiter job-ads list endpoint(s) used by recruiter list UI.
+- Query schema: `page`, `size`, `sort`, `filters`.
+- Response envelope: `content`, `page`, `size`, `totalElements`, `totalPages`, `sort`.
+- Error contract: invalid sort/filter inputs return consistent 400 validation responses.
+
+4. UX Contract
+- Loading/empty/error/success states match shared enterprise table behavior.
+- Pagination controls remain in sync with server metadata.
+
+5. Security and Compliance
+- Only authenticated recruiter-owned data is returned.
+- No sensitive fields are added to list payloads.
+
+6. Non-Functional Constraints
+- p95 response target for filtered list requests documented and measured.
+- Query plan remains index-supported for key filters/sorts.
+
+7. Query Strategy Decision
+- Chosen pattern: CTE for staged read-model composition.
+- Rationale: replace multi-step in-memory merge with one composable query path for deterministic contract behavior.
+- Evidence required: EXPLAIN ANALYZE baseline in Int/Pre-prod and before/after latency comparison.
+
+8. Test Plan
+- Unit tests: query adapter mapping and page-reset behavior.
+- Integration tests: filter/sort allow-list and contract envelope assertions.
+- E2E tests: recruiter job-ads pagination/filter flow.
+- Negative tests: invalid sort field and invalid page bounds.
+
+9. Release Evidence Mapping
+- Required CI artifacts: API contract run, integration test run, performance evidence link.
+- Required sign-off links: query strategy decision record and release gate mapping notes.
+
+10. Traceability
+- Related debt story: US-BE-DBQ-01 in `docs/Tech-Debt.md`.
+- Related release gate: query strategy sign-off input in `docs/PRODUCTION_READINESS.md`.
+
+### Immediate execution specs (P0/P1)
+
+Spec ID: SPEC-BE-SEC-01  
+Story Link: US-BE-QA-03  
+Owner Lane: Backend platform/security  
+Status: Draft
+
+1. Scope
+- In scope: remove or environment-gate debug controller endpoints so they are unavailable in Pre-prod and Prod.
+- Out of scope: redesign of unrelated admin observability endpoints.
+
+2. Functional Contract
+- Debug endpoints are available only in approved non-production profiles.
+- Requests to debug endpoints in protected environments return consistent authorization or not-found behavior per security policy.
+
+3. API Contract
+- Endpoint(s): all routes exposed by DebugController.
+- Error contract: non-authorized environment access follows standardized security response semantics.
+
+4. UX Contract
+- Not applicable (backend-only story).
+
+5. Security and Compliance
+- Endpoint exposure must follow least-privilege and environment isolation rules.
+- No sensitive runtime diagnostics are exposed in production-facing environments.
+
+6. Non-Functional Constraints
+- No measurable startup/runtime regression from profile/feature-flag gating.
+
+7. Query Strategy Decision
+- Not applicable.
+
+8. Test Plan
+- Unit tests: profile or property-based gating behavior.
+- Integration tests: endpoint accessibility matrix by environment profile.
+- Negative tests: protected environment requests fail as designed.
+
+9. Release Evidence Mapping
+- Required CI artifacts: security regression test run and environment matrix result.
+- Required sign-off links: security evidence tracker row and risk acceptance record if any warning remains.
+
+10. Traceability
+- Related debt story: US-BE-QA-03 in `docs/Tech-Debt.md`.
+- Related release gates: security blocker checks in `docs/PRODUCTION_READINESS.md`.
+
+Spec ID: SPEC-FE-OBS-01  
+Story Link: US-FE-QA-01  
+Owner Lane: Frontend platform  
+Status: Draft
+
+1. Scope
+- In scope: remove runtime console logging in application paths and replace with approved structured logger abstraction.
+- Out of scope: tests/dev tooling logs that do not ship in runtime app code.
+
+2. Functional Contract
+- Runtime application flows produce no direct console logs.
+- Logging output required for diagnostics is emitted via a logger abstraction with environment-aware level control.
+
+3. API Contract
+- Not applicable.
+
+4. UX Contract
+- User-facing behavior must not change (no new toasts or visual diagnostics unless explicitly requested).
+
+5. Security and Compliance
+- Logs must not include secrets, access tokens, or sensitive personal data.
+
+6. Non-Functional Constraints
+- Logging abstraction must not materially increase bundle size or runtime latency.
+
+7. Query Strategy Decision
+- Not applicable.
+
+8. Test Plan
+- Unit tests: logger abstraction behavior and consumer wiring.
+- Integration checks: static scan/lint rule proving no runtime console usage.
+- Negative tests: ensure fallback behavior when logger transport is unavailable.
+
+9. Release Evidence Mapping
+- Required CI artifacts: lint/static analysis evidence and unit test run link.
+- Required sign-off links: feature readiness evidence row and security review note.
+
+10. Traceability
+- Related debt story: US-FE-QA-01 in `docs/Tech-Debt.md`.
+- Related release gates: quality and security blocker checks in `docs/PRODUCTION_READINESS.md`.
+
+Spec ID: SPEC-BE-ERR-01  
+Story Link: US-BE-QA-02  
+Owner Lane: Backend domain teams  
+Status: Draft
+
+1. Scope
+- In scope: replace broad catch Exception patterns with typed exception handling and mapped error contracts in targeted hotspots.
+- Out of scope: full cross-service exception taxonomy redesign in one sprint.
+
+2. Functional Contract
+- Known failure categories map to explicit typed exceptions.
+- Controller advice returns stable error contracts for mapped exceptions.
+- Unexpected failures remain observable with correlation identifiers.
+
+3. API Contract
+- Error response contract is consistent for validation, authorization, not-found, conflict, and internal failures.
+- Existing successful response schemas remain unchanged.
+
+4. UX Contract
+- Frontend receives predictable error status codes and message structures for existing flows.
+
+5. Security and Compliance
+- Error payloads never leak stack traces or internal infrastructure details.
+
+6. Non-Functional Constraints
+- Exception mapping changes must not increase endpoint latency beyond agreed tolerance.
+
+7. Query Strategy Decision
+- Not applicable.
+
+8. Test Plan
+- Unit tests: service-level exception propagation.
+- Integration tests: controller advice mapping and response payload shape.
+- Negative tests: unknown exceptions map to sanitized internal error responses.
+
+9. Release Evidence Mapping
+- Required CI artifacts: API contract tests and controller advice test reports.
+- Required sign-off links: backend quality evidence tracker row and release gate notes.
+
+10. Traceability
+- Related debt story: US-BE-QA-02 in `docs/Tech-Debt.md`.
+- Related release gates: API contract and security blocker checks in `docs/PRODUCTION_READINESS.md`.
+
+---
+
 I had the following discussion with an AI, in connection to story: US-I12, I need us to do some refinement and create other relevant stories. When we create stories, create them in the appropriate _Phase document. Please carefully go through this document and let's discuss: 
 
 What do you think of the bwlow?To build a scalable, secure, production-grade PDF job specification analysis engine using Ollama and Java Spring Boot, you should leverage the Spring AI framework alongside robust document processing and queueing strategies.

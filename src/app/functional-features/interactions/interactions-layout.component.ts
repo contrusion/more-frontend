@@ -41,7 +41,7 @@ import { NavDrawerService } from '../../shared/services/nav-drawer.service';
             <path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"></path>
             <path d="M3 4h8"></path>
           </svg>
-          <span>{{ item.label }}</span>
+          <span>{{ item.railLabel }}</span>
         </button>
       </nav>
       <div class="interactions-content">

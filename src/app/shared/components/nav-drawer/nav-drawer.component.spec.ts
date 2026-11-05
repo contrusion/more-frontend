@@ -73,19 +73,25 @@ describe('NavDrawerComponent', () => {
       '/admin/companies',
       '/admin/challenges',
       '/admin/outreach-ml',
-      '/admin/ml-prompt',
+      '/admin/ml/classification',
+      '/admin/ml/extraction',
       '/admin/ml-unknown-review'
     ]);
   });
 
-  it('lists the ML prompt and review pages under Platform Operations for admins', () => {
+  it('groups classification and extraction tasks under Platform Operations for admins', () => {
     const component = createComponent(['MO_ADMIN'], true);
 
     const platformOps = component.visibleSections.find(s => s.id === 'platform-ops');
+    const classification = platformOps?.children.find(child => child.label === 'Classification');
+    const extraction = platformOps?.children.find(child => child.label === 'Data extraction');
 
-    expect(platformOps?.children.map(c => c.route)).toEqual(
-      jasmine.arrayContaining(['/admin/ml-prompt', '/admin/ml-unknown-review'])
-    );
+    expect(classification?.subchildren?.map(child => child.route)).toEqual(['/admin/ml/classification/email']);
+    expect(extraction?.subchildren?.map(child => child.route)).toEqual([
+      '/admin/ml/extraction/job-spec',
+      '/admin/ml/extraction/opportunity-email'
+    ]);
+    expect(platformOps?.children.map(c => c.route)).toContain('/admin/ml-unknown-review');
   });
 
   it('only highlights Platform Operations on its own pages', () => {
@@ -98,7 +104,7 @@ describe('NavDrawerComponent', () => {
     component.currentUrl = '/admin/users/42';
     expect(component.isSectionActive(platformOps)).toBeFalse();
 
-    component.currentUrl = '/admin/ml-prompt';
+    component.currentUrl = '/admin/ml/classification/email';
     expect(component.isSectionActive(platformOps)).toBeTrue();
 
     component.currentUrl = '/admin/challenges/new';

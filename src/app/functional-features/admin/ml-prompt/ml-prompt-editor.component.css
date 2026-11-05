@@ -1,27 +1,3 @@
-.header-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.header-status__label {
-  color: var(--color-overlay-header-muted);
-  font-size: var(--mlp-label-fs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-/* Outlined button on the dark header */
-.header-refresh {
-  color: var(--color-text-on-dark);
-  border-color: var(--color-overlay-header-muted);
-}
-
-.header-refresh:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--color-text-on-dark);
-}
-
 .prompt-preview {
   background: var(--color-header-start);
   color: var(--color-text-on-dark);

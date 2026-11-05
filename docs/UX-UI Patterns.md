@@ -178,6 +178,18 @@ Ask phrase:
 ## 15) Route Naming
 - Descriptive kebab-case matching the page title (`ml-unknown-review`, not `ml-unknown`).
 
+## 16) Breadcrumb Metadata Convention
+Use when: adding or editing any route in `src/app/app.routes.ts`.
+
+Includes:
+- Every navigable route segment (non-empty, non-redirect, not `**`) must define `data.breadcrumb`
+- Use human-readable labels (for example `User Details`, not `users/:id`)
+- Keep parent and child breadcrumb labels aligned to drawer and side rail naming
+- For detail pages with dynamic params, define a stable label on the route (`users/:id` -> `User Details`)
+
+Ask phrase:
+- Add breadcrumb metadata for this new route.
+
 ---
 
 ## Recommended Quick Commands

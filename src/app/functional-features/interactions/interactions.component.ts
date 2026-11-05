@@ -1,12 +1,18 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit, OnDestroy, QueryList, ViewChildren } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MatExpansionModule } from '@angular/material/expansion';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, Subscription, takeUntil } from 'rxjs';
 import { InteractionService } from './services/interaction.service';
 import { EmailSyncService } from './services/email-sync.service';
+import { JobSpecAnalysisService } from './services/job-spec-analysis.service';
+import { JobSpecAnalysis, JobSpecFailureReason, JobSpecFit } from './models/job-spec-analysis.model';
+import { FileUploadHandlerEvent } from 'primeng/fileupload';
+import { FileUploadModule } from 'primeng/fileupload';
+import { JobSpecBriefComponent, JobSpecFactAction } from './job-spec-brief/job-spec-brief.component';
 import { InteractionThread, InteractionEvent, ThreadOpportunity, OpportunityFacts, ChannelType, EventType, InteractionStatus } from './models/interaction.model';
 import { EmailThreadTimelineComponent } from './email-thread-timeline/email-thread-timeline.component';
 import { InteractionThreadHeaderComponent } from './interaction-thread-header/interaction-thread-header.component';
@@ -65,12 +71,13 @@ const TIMELINE_UNSUCCESSFUL_STAGE: TimelineStageDefinition = { id: 'unsuccessful
 @Component({
   selector: 'app-interactions',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, MatExpansionModule, MatButtonModule, EmailThreadTimelineComponent, InteractionThreadHeaderComponent, StageTimelineComponent, ScrollTopComponent],
+  imports: [CommonModule, FormsModule, RouterLink, MatExpansionModule, MatButtonModule, MatIconModule, FileUploadModule, JobSpecBriefComponent, EmailThreadTimelineComponent, InteractionThreadHeaderComponent, StageTimelineComponent, ScrollTopComponent],
   templateUrl: './interactions.component.html',
   styleUrls: ['./interactions.component.css']
 })
 export class InteractionsComponent implements OnInit, OnDestroy {
   private destroy$ = new Subject<void>();
+  private readonly jobSpecPolls = new Map<string, Subscription>();
   private readonly timelineDensityStorageKey = 'more.interactions.timelineDensity';
   private readonly activityTimelineLimit = 6;
   private readonly activityTimelineCache = new WeakMap<InteractionThread, { key: string; value: { steps: ActivityTimelineStep[] } }>();
@@ -86,6 +93,16 @@ export class InteractionsComponent implements OnInit, OnDestroy {
   syncFeedback: string | null = null;
   interactionMode: 'admin' | 'candidate' = 'candidate';
   timelineDensity: 'expanded' | 'compact' = 'expanded';
+  @ViewChildren('jobSpecBrief') private jobSpecBriefs!: QueryList<JobSpecBriefComponent>;
+
+  readonly jobSpecAnalysisByInteraction = new Map<string, JobSpecAnalysis | null>();
+  readonly jobSpecFitByInteraction = new Map<string, JobSpecFit | null>();
+  readonly jobSpecLoadingIds = new Set<string>();
+  readonly jobSpecFitLoadingIds = new Set<string>();
+  readonly jobSpecUploadIds = new Set<string>();
+  readonly jobSpecTimedOutIds = new Set<string>();
+  readonly jobSpecErrorByInteraction = new Map<string, string>();
+  readonly jobSpecFitErrorByInteraction = new Map<string, string>();
   
   // For new event
   showNewEventModal: boolean = false;
@@ -114,7 +131,8 @@ export class InteractionsComponent implements OnInit, OnDestroy {
 
   constructor(
     private interactionService: InteractionService,
-    private emailSyncService: EmailSyncService
+    private emailSyncService: EmailSyncService,
+    private jobSpecAnalysisService: JobSpecAnalysisService
   ) {}
 
   ngOnInit(): void {
@@ -125,6 +143,8 @@ export class InteractionsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.jobSpecPolls.forEach(subscription => subscription.unsubscribe());
+    this.jobSpecPolls.clear();
     this.destroy$.next();
     this.destroy$.complete();
   }
@@ -742,12 +762,227 @@ export class InteractionsComponent implements OnInit, OnDestroy {
     if (this.expandedThreadId !== thread.id || this.selectedThread?.id !== thread.id) {
       this.selectThread(thread);
     }
+    if (this.isCandidateMode()) {
+      this.loadJobSpec(thread.id);
+    }
   }
 
   onThreadPanelClosed(thread: InteractionThread): void {
+    this.stopJobSpecPolling(thread.id);
     if (this.expandedThreadId === thread.id) {
       this.expandedThreadId = null;
     }
+  }
+
+  getJobSpecAnalysis(interactionId: string): JobSpecAnalysis | null {
+    return this.jobSpecAnalysisByInteraction.get(interactionId) ?? null;
+  }
+
+  getJobSpecFit(interactionId: string): JobSpecFit | null {
+    return this.jobSpecFitByInteraction.get(interactionId) ?? null;
+  }
+
+  openCurrentJobSpecReviewModal(interactionId: string): void {
+    const index = this.filteredThreads.findIndex(thread => thread.id === interactionId);
+    const brief = this.jobSpecBriefs?.toArray()[index];
+    brief?.openProfileFitModal();
+  }
+
+  handleJobSpecFactAction(interactionId: string, action: JobSpecFactAction): void {
+    let request: Observable<JobSpecFit>;
+    switch (action.action) {
+      case 'edit':
+      case 'remove':
+        if (!action.factId) {
+          return;
+        }
+        request = this.jobSpecAnalysisService.updateFact(
+          interactionId,
+          action.factId,
+          action.action === 'edit' ? 'EDIT' : 'REMOVE',
+          action.value
+        );
+        break;
+      case 'add':
+        if (!action.category || !action.value) {
+          return;
+        }
+        request = this.jobSpecAnalysisService.addFact(interactionId, action.category, action.value);
+        break;
+      case 'confirm':
+        request = this.jobSpecAnalysisService.confirmReview(interactionId);
+        break;
+    }
+    this.jobSpecFitErrorByInteraction.delete(interactionId);
+    request.pipe(takeUntil(this.destroy$)).subscribe({
+      next: fit => this.jobSpecFitByInteraction.set(interactionId, fit),
+      error: () => this.jobSpecFitErrorByInteraction.set(interactionId, 'Your spec correction could not be saved. Please try again.')
+    });
+  }
+
+  getJobSpecFailureMessage(reason: JobSpecFailureReason | null): string {
+    switch (reason) {
+      case 'NOT_A_JOB_SPEC':
+        return "This doesn't look like a job spec. Choose a job specification and try again.";
+      case 'UNREADABLE_DOCUMENT':
+        return "We couldn't read this file. Try a readable PDF, DOCX, or TXT job spec. Scanned PDFs aren't supported yet.";
+      case 'MODEL_TIMEOUT':
+        return 'Analysis timed out while processing this job spec. Try again; if it keeps happening, let us know.';
+      case 'PROCESSING_INTERRUPTED':
+        return 'Analysis was interrupted. Upload the job spec again to retry.';
+      default:
+        return 'The job spec could not be analyzed. Please try again.';
+    }
+  }
+
+  uploadJobSpec(event: FileUploadHandlerEvent, interactionId: string): void {
+    const file = event.files[0];
+    if (!file) {
+      return;
+    }
+    const extension = file.name.toLowerCase().split('.').pop();
+    if (!['pdf', 'docx', 'txt'].includes(extension ?? '') || file.size === 0 || file.size > 10 * 1024 * 1024) {
+      this.jobSpecErrorByInteraction.set(interactionId, 'Choose a non-empty PDF, DOCX, or TXT file up to 10 MB.');
+      return;
+    }
+
+    this.stopJobSpecPolling(interactionId);
+    this.jobSpecErrorByInteraction.delete(interactionId);
+    this.jobSpecFitErrorByInteraction.delete(interactionId);
+    this.jobSpecFitByInteraction.delete(interactionId);
+    this.jobSpecUploadIds.add(interactionId);
+    this.jobSpecAnalysisService.upload(interactionId, file)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: analysis => {
+          this.jobSpecUploadIds.delete(interactionId);
+          this.jobSpecAnalysisByInteraction.set(interactionId, analysis);
+          if (analysis.status === 'PENDING') {
+            this.startJobSpecPolling(interactionId);
+          } else {
+            this.jobSpecTimedOutIds.delete(interactionId);
+            if (analysis.status === 'DONE') {
+              this.loadJobSpecFit(interactionId);
+            }
+          }
+        },
+        error: () => {
+          this.jobSpecUploadIds.delete(interactionId);
+          this.jobSpecErrorByInteraction.set(interactionId, 'The upload could not be started. Check the file and try again.');
+        }
+      });
+  }
+
+  removeJobSpec(interactionId: string): void {
+    this.stopJobSpecPolling(interactionId);
+    this.jobSpecAnalysisService.remove(interactionId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: () => {
+          this.jobSpecAnalysisByInteraction.set(interactionId, null);
+          this.jobSpecFitByInteraction.delete(interactionId);
+          this.jobSpecFitErrorByInteraction.delete(interactionId);
+          this.jobSpecErrorByInteraction.delete(interactionId);
+        },
+        error: () => this.jobSpecErrorByInteraction.set(interactionId, 'The analyzed spec could not be removed. Please try again.')
+      });
+  }
+
+  refreshJobSpecStatus(interactionId: string): void {
+    this.jobSpecLoadingIds.add(interactionId);
+    this.jobSpecAnalysisService.getCurrent(interactionId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: analysis => {
+          this.jobSpecLoadingIds.delete(interactionId);
+          this.jobSpecAnalysisByInteraction.set(interactionId, analysis);
+          if (analysis?.status === 'PENDING') {
+            this.startJobSpecPolling(interactionId);
+          } else {
+            this.jobSpecTimedOutIds.delete(interactionId);
+            if (analysis?.status === 'DONE') {
+              this.loadJobSpecFit(interactionId);
+            }
+          }
+        },
+        error: () => {
+          this.jobSpecLoadingIds.delete(interactionId);
+          this.jobSpecErrorByInteraction.set(interactionId, 'The job spec status could not be refreshed. Please try again.');
+        }
+      });
+  }
+
+  private loadJobSpec(interactionId: string): void {
+    this.stopJobSpecPolling(interactionId);
+    this.jobSpecLoadingIds.add(interactionId);
+    this.jobSpecAnalysisService.getCurrent(interactionId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: analysis => {
+          this.jobSpecLoadingIds.delete(interactionId);
+          this.jobSpecAnalysisByInteraction.set(interactionId, analysis);
+          if (analysis?.status === 'PENDING') {
+            this.startJobSpecPolling(interactionId);
+          } else {
+            this.jobSpecTimedOutIds.delete(interactionId);
+            if (analysis?.status === 'DONE') {
+              this.loadJobSpecFit(interactionId);
+            }
+          }
+        },
+        error: () => {
+          this.jobSpecLoadingIds.delete(interactionId);
+          this.jobSpecErrorByInteraction.set(interactionId, 'The job spec could not be loaded. Please try again.');
+        }
+      });
+  }
+
+  private startJobSpecPolling(interactionId: string): void {
+    this.stopJobSpecPolling(interactionId);
+    this.jobSpecTimedOutIds.delete(interactionId);
+    const subscription = this.jobSpecAnalysisService.pollUntilSettled(interactionId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: analysis => {
+          this.jobSpecAnalysisByInteraction.set(interactionId, analysis);
+          if (analysis.status !== 'PENDING') {
+            this.jobSpecTimedOutIds.delete(interactionId);
+            if (analysis.status === 'DONE') {
+              this.loadJobSpecFit(interactionId);
+            }
+          }
+        },
+        complete: () => {
+          if (this.getJobSpecAnalysis(interactionId)?.status === 'PENDING') {
+            this.jobSpecTimedOutIds.add(interactionId);
+          }
+          this.jobSpecPolls.delete(interactionId);
+        },
+        error: () => this.jobSpecErrorByInteraction.set(interactionId, 'Analysis status could not be checked. Use refresh to try again.')
+      });
+    this.jobSpecPolls.set(interactionId, subscription);
+  }
+
+  private stopJobSpecPolling(interactionId: string): void {
+    this.jobSpecPolls.get(interactionId)?.unsubscribe();
+    this.jobSpecPolls.delete(interactionId);
+  }
+
+  private loadJobSpecFit(interactionId: string): void {
+    this.jobSpecFitLoadingIds.add(interactionId);
+    this.jobSpecFitErrorByInteraction.delete(interactionId);
+    this.jobSpecAnalysisService.getFit(interactionId)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: fit => {
+          this.jobSpecFitLoadingIds.delete(interactionId);
+          this.jobSpecFitByInteraction.set(interactionId, fit);
+        },
+        error: () => {
+          this.jobSpecFitLoadingIds.delete(interactionId);
+          this.jobSpecFitErrorByInteraction.set(interactionId, 'Profile fit could not be loaded. Refresh the job spec to try again.');
+        }
+      });
   }
 
   getSelectedThreadIds(): string[] {

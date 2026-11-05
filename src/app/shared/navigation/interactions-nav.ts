@@ -1,5 +1,6 @@
 export interface NavLink {
   label: string;
+  railLabel: string;
   route: string;
 }
 
@@ -19,20 +20,25 @@ export interface NavLink {
  * name is kept because the Gmail OAuth return and existing deep links depend on it.
  */
 export const BASE_INTERACTIONS_NAV_LINKS: readonly NavLink[] = [
-  { label: 'Analytics', route: '/interactions/analytics' },
-  { label: 'Leads', route: '/interactions/events' }
+  { label: 'Analytics', railLabel: 'Lead Analytics', route: '/interactions/analytics' },
+  { label: 'Leads', railLabel: 'Recruiter Leads', route: '/interactions/events' }
 ];
 
 export function getInteractionsNavLinksForRole(role: string | null | undefined): readonly NavLink[] {
   const isApplicant = role === 'APPLICANT';
 
   return [
-    ...BASE_INTERACTIONS_NAV_LINKS,
+    BASE_INTERACTIONS_NAV_LINKS[0],
+    {
+      ...BASE_INTERACTIONS_NAV_LINKS[1],
+      railLabel: isApplicant ? 'Recruiter Leads' : 'Candidate Leads'
+    },
     {
       label: isApplicant ? 'My Recruiters' : 'My Candidates',
+      railLabel: isApplicant ? 'My Recruiters' : 'My Candidates',
       route: isApplicant ? '/interactions/my-recruiters' : '/interactions/my-candidates'
     },
-    { label: 'Reconnect', route: '/interactions/reconnection' }
+    { label: 'Reconnect', railLabel: 'Reconnect', route: '/interactions/reconnection' }
   ];
 }
 

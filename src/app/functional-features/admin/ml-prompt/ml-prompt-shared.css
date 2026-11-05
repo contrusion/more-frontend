@@ -1,4 +1,4 @@
-/* ── Page shell shared by the ML Prompt and ML Review pages ──
+/* ── Page shell shared by ML configuration and review pages ──
    Mirrors the admin standard (users / companies): sticky gradient header,
    padded body, centered filter pills, state blocks. Theme tokens only. */
 .mlp-page {
@@ -58,6 +58,29 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 0.75rem;
+}
+
+.header-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.header-status__label {
+  color: var(--color-overlay-header-muted);
+  font-size: var(--mlp-label-fs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.header-refresh {
+  color: var(--color-text-on-dark);
+  border-color: var(--color-overlay-header-muted);
+}
+
+.header-refresh:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--color-text-on-dark);
 }
 
 .mlp-header__count {

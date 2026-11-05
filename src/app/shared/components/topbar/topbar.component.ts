@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, NavigationEnd, ActivatedRoute, RouterModule } from '@angular/router';
+import { Router, NavigationEnd, ActivatedRouteSnapshot, PRIMARY_OUTLET, RouterModule, UrlSegment } from '@angular/router';
 import { AuthService } from '../../../none-functional-features/authentication-and-authorization/services/auth.service';
 import { DailyDigestService, DailyDigest } from '../../../functional-features/interactions/services/daily-digest.service';
 import { NavDrawerService } from '../../services/nav-drawer.service';
@@ -39,7 +39,6 @@ export class TopbarComponent implements OnInit, OnDestroy {
   constructor(
     private authService: AuthService,
     private router: Router,
-    private activatedRoute: ActivatedRoute,
     private dailyDigestService: DailyDigestService,
     public navDrawerService: NavDrawerService
   ) {}
@@ -64,11 +63,11 @@ export class TopbarComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       )
       .subscribe(() => {
-        this.breadcrumbs = this.createBreadcrumbs(this.activatedRoute.root);
+        this.breadcrumbs = this.createBreadcrumbs();
       });
 
     // Initial breadcrumbs
-    this.breadcrumbs = this.createBreadcrumbs(this.activatedRoute.root);
+    this.breadcrumbs = this.createBreadcrumbs();
     
     // Check if digest was already viewed
     this.digestViewed = localStorage.getItem('digestViewed') === 'true';
@@ -103,39 +102,43 @@ export class TopbarComponent implements OnInit, OnDestroy {
     this.destroy$.complete();
   }
 
-  private createBreadcrumbs(route: ActivatedRoute, url: string = '', breadcrumbs: Breadcrumb[] = []): Breadcrumb[] {
-    const children: ActivatedRoute[] = route.children;
+  private createBreadcrumbs(): Breadcrumb[] {
+    const breadcrumbs: Breadcrumb[] = [{ label: 'Home', url: '/home' }];
+    let currentRoute: ActivatedRouteSnapshot | null = this.router.routerState.snapshot.root;
+    let currentUrl = '';
 
-    for (const child of children) {
-      const routeURL = child.snapshot.url.map(segment => segment.path).join('/');
-      if (!routeURL) {
-        this.createBreadcrumbs(child, url, breadcrumbs);
-        continue;
+    while (currentRoute) {
+      const primaryChild: ActivatedRouteSnapshot | undefined = currentRoute.children
+        .find((child: ActivatedRouteSnapshot) => child.outlet === PRIMARY_OUTLET);
+      if (!primaryChild) {
+        break;
       }
 
-      const childUrl = url ? `${url}/${routeURL}` : `/${routeURL}`;
-      const label = this.getRouteLabel(routeURL);
+      const routeUrl = primaryChild.url.map((segment: UrlSegment) => segment.path).join('/');
+      if (routeUrl) {
+        currentUrl = `${currentUrl}/${routeUrl}`;
 
-      if (label) {
-        const hasExactItem = breadcrumbs.some(item => item.url === childUrl && item.label === label);
-        if (!hasExactItem) {
-          if (['goals', 'market-readiness', 'challenges', 'assessments'].includes(routeURL)) {
-            const hasGrowthParent = breadcrumbs.some(item => item.label === 'Growth');
-            if (!hasGrowthParent) {
-              breadcrumbs.push({ label: 'Growth', url: '/career-development/market-readiness' });
-            }
-          }
-          breadcrumbs.push({ label, url: childUrl });
+        if (currentUrl !== '/home') {
+          const routePath = primaryChild.routeConfig?.path ?? routeUrl;
+          const label = this.getRouteLabel(primaryChild, routePath, routeUrl);
+          breadcrumbs.push({ label, url: currentUrl });
         }
       }
 
-      this.createBreadcrumbs(child, childUrl, breadcrumbs);
+      currentRoute = primaryChild;
     }
 
     return breadcrumbs;
   }
 
-  private getRouteLabel(route: string): string {
+  private getRouteLabel(route: ActivatedRouteSnapshot, routePath: string, routeUrl: string): string {
+    const breadcrumbFromRouteData = route.data?.['breadcrumb'];
+    if (typeof breadcrumbFromRouteData === 'string' && breadcrumbFromRouteData.trim().length > 0) {
+      return breadcrumbFromRouteData;
+    }
+
+    const normalizedRoute = routePath.split('/').find(part => part && !part.startsWith(':')) || routeUrl;
+
     const routeLabels: { [key: string]: string } = {
       'home': 'Home',
       'interactions': 'Interactions',
@@ -149,10 +152,24 @@ export class TopbarComponent implements OnInit, OnDestroy {
       'jobs': 'Job Opportunities',
       'search': 'Talent Search',
       'events': 'Leads',
+      'analytics': 'Analytics',
+      'my-recruiters': 'My Recruiters',
+      'my-candidates': 'My Candidates',
+      'email-sync': 'Email Sync',
+      'job-ads': 'Job Ads',
+      'applications': 'Applications',
+      'users': 'Users',
+      'companies': 'Companies',
+      'dashboard': 'Dashboard',
+      'outreach-ml': 'ML Data',
+      'ml-prompt': 'Prompt',
+      'ml-unknown-review': 'Review',
+      'watchlist': 'Watchlist',
+      'unauthorized': 'Unauthorized',
       'settings': 'Settings'
     };
 
-    return routeLabels[route] || this.capitalizeFirstLetter(route);
+    return routeLabels[normalizedRoute] || this.capitalizeFirstLetter(routeUrl);
   }
 
   private capitalizeFirstLetter(text: string): string {
