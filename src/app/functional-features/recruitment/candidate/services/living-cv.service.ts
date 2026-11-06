@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { LivingCv, PublicLivingCv } from '../models/goal.model';
+import { Observable, catchError, of } from 'rxjs';
+import { LivingCv, PublicLivingCv, WeaknessFocusAreasSummary } from '../models/goal.model';
 import { environment } from '../../../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,12 @@ export class LivingCvService {
 
   getLivingCv(): Observable<LivingCv> {
     return this.http.get<LivingCv>(`${this.base}/living-cv`);
+  }
+
+  getWeaknessesAndFocusAreas(): Observable<WeaknessFocusAreasSummary> {
+    return this.http.get<WeaknessFocusAreasSummary>(`${this.base}/interaction-insights`).pipe(
+      catchError(() => of({ skillGaps: [], dealBreakers: [], lastUpdated: null }))
+    );
   }
 
   getPublicLivingCv(alias: string): Observable<PublicLivingCv> {

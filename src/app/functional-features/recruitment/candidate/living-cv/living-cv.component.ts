@@ -12,7 +12,11 @@ import {
   GoalStatus,
   MarketReadinessTier,
   WorkExperience,
-  CandidateSkill
+  CandidateSkill,
+  WeaknessFocusAreasSummary,
+  WeaknessFocusAreaItem,
+  FocusAreaType,
+  FocusAreaSeverity
 } from '../models/goal.model';
 import { ClassBadgeDashboardComponent } from './class-badge-dashboard/class-badge-dashboard.component';
 
@@ -28,6 +32,9 @@ export class LivingCvComponent implements OnInit {
   cv = signal<LivingCv | null>(null);
   loading = signal(true);
   error = signal<string | null>(null);
+  weaknessFocus = signal<WeaknessFocusAreasSummary>({ skillGaps: [], dealBreakers: [], lastUpdated: null });
+  weaknessFocusLoading = signal(true);
+  weaknessFocusError = signal<string | null>(null);
   expandedGoalIds = signal<Set<string>>(new Set());
 
   constructor(private livingCvService: LivingCvService, private router: Router) {}
@@ -41,6 +48,19 @@ export class LivingCvComponent implements OnInit {
       error: () => {
         this.error.set('Failed to load your Living CV. Please try again.');
         this.loading.set(false);
+      }
+    });
+
+    this.livingCvService.getWeaknessesAndFocusAreas().subscribe({
+      next: (data) => {
+        const fallback = this.buildWeaknessFocusSummary();
+        this.weaknessFocus.set(data.skillGaps.length || data.dealBreakers.length ? data : fallback);
+        this.weaknessFocusLoading.set(false);
+      },
+      error: () => {
+        this.weaknessFocus.set(this.buildWeaknessFocusSummary());
+        this.weaknessFocusError.set('Could not load your focus areas. Please try again.');
+        this.weaknessFocusLoading.set(false);
       }
     });
   }
@@ -57,6 +77,81 @@ export class LivingCvComponent implements OnInit {
 
   isGoalExpanded(goalId: string): boolean {
     return this.expandedGoalIds().has(goalId);
+  }
+
+  getWeaknessFocusSummary(): WeaknessFocusAreasSummary {
+    return this.weaknessFocus();
+  }
+
+  hasWeaknessFocusData(): boolean {
+    const summary = this.getWeaknessFocusSummary();
+    return summary.skillGaps.length > 0 || summary.dealBreakers.length > 0;
+  }
+
+  weaknessFocusGroups(): { key: 'skillGaps' | 'dealBreakers'; label: string; items: WeaknessFocusAreaItem[] }[] {
+    const summary = this.getWeaknessFocusSummary();
+    return [
+      { key: 'skillGaps', label: 'Skill gaps', items: summary.skillGaps },
+      { key: 'dealBreakers', label: 'Deal breakers', items: summary.dealBreakers }
+    ].filter(group => group.items.length > 0) as { key: 'skillGaps' | 'dealBreakers'; label: string; items: WeaknessFocusAreaItem[] }[];
+  }
+
+  totalWeaknessItems(): number {
+    const summary = this.getWeaknessFocusSummary();
+    return summary.skillGaps.length + summary.dealBreakers.length;
+  }
+
+  focusSeverityTone(severity: FocusAreaSeverity): string {
+    const values: Record<FocusAreaSeverity, string> = {
+      BLOCKED: 'danger',
+      CONCERN: 'warn',
+      LISTED: 'info'
+    };
+    return values[severity];
+  }
+
+  focusAreaTypeLabel(type: FocusAreaType): string {
+    return type === 'SKILL' ? 'Skill gap' : 'Deal breaker';
+  }
+
+  formatFocusDate(date: string | null): string {
+    if (!date) return 'Recently';
+    const d = new Date(date);
+    if (Number.isNaN(d.getTime())) return 'Recently';
+    return d.toLocaleDateString('en-ZA', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  private buildWeaknessFocusSummary(): WeaknessFocusAreasSummary {
+    const cv = this.cv();
+    const skillGaps: WeaknessFocusAreaItem[] = (cv?.skills ?? [])
+      .filter(skill => ['BEGINNER', 'INTERMEDIATE'].includes((skill.proficiencyLevel ?? '').toUpperCase()))
+      .map((skill, index) => ({
+        id: skill.id ?? `skill-${index}`,
+        name: skill.skillName ?? 'Skill focus',
+        type: 'SKILL',
+        occurrenceCount: 1,
+        lastSeen: cv?.lastUpdated ?? null,
+        severity: (skill.proficiencyLevel ?? '').toUpperCase() === 'BEGINNER' ? 'BLOCKED' : 'CONCERN',
+        suggestedAction: 'Add a focused challenge or goal to build this skill.'
+      }));
+
+    const dealBreakers: WeaknessFocusAreaItem[] = this.employmentGaps().length > 0
+      ? [{
+          id: 'employment-gap',
+          name: 'Career gap or timing constraint',
+          type: 'DEAL_BREAKER',
+          occurrenceCount: this.employmentGaps().length,
+          lastSeen: cv?.lastUpdated ?? null,
+          severity: 'CONCERN',
+          suggestedAction: 'Add a short explanation or update your availability preferences.'
+        }]
+      : [];
+
+    return {
+      skillGaps,
+      dealBreakers,
+      lastUpdated: cv?.lastUpdated ?? null
+    };
   }
 
   getTierLabel(tier: MarketReadinessTier): string {

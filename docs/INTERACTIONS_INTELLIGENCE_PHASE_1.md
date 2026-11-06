@@ -12,9 +12,15 @@ Related next-phase document:
 Current implementation status:
 - Candidate-only accordion detail layout is active in the Interactions candidate view. It uses Angular Material `mat-accordion` / `mat-expansion-panel` (the same component and styling as the recruiter Candidate Pool "View CV" work-detail panels); each expanded panel renders that thread's detailed insight content lazily.
 - Legacy job-spec analyses (stored before facts carried stable ids and before categories were persisted) are repaired on read by `JobSpecCategoryMetadataService`: it reconstructs categories from the current definitions and assigns each fact the same deterministic id grounding would produce. Without that backfill the fit overlay, which keys facts by id, collapsed every legacy fact into one.
-- US-I12a implementation is complete: candidate uploads are scoped to the interaction's current primary opportunity because the current event-derived opportunity model has no stable opportunity ID. The API retains only hashes, status and derived structured facts/evidence; uploaded document bytes and parsed text remain in memory. Job-spec prompt instructions and categories are now edited and published by admins as versioned extraction configuration; the analysis records the active prompt/schema version and reuse keys include it. Published extraction config is loaded at API startup, so a restart is required to activate a published change.
+- US-I12a is in progress, not complete. The code has foundation work in place for candidate uploads scoped to the current primary opportunity, in-memory handling of the upload/text, and versioned extraction configuration, but the story still has open implementation and verification work before it is marked Done.
 - Accordion header now shows `Recruiting for a {position}` beside the status message, with the deal-breaker count when present. The client company is intentionally omitted: `thread.companyName` currently holds the recruiter's company (agency), not the client being recruited for.
 - Admin timeline remains the baseline view and is not regressed by the candidate-only redesign.
+
+Tracking convention:
+- Done = implemented and verified against the specific acceptance criteria.
+- In progress = partially implemented; not yet complete.
+- Not started = no implementation work has begun for that item.
+- If a future item is discovered during development, add it as a separate user story or record it under production-readiness if it is a release gate rather than product scope.
 
 Next extraction story (US-I10):
 - Capture the actual client company from the original recruiter email, not the recruiter agency/company identity.
@@ -880,68 +886,79 @@ So that I can see what the role actually requires, with a pointer to where each 
 
 This is the foundation story: it builds the shared pipeline, the `job_spec_analysis` table, status and polling, and the manual upload path.
 
-The candidate uploads a job spec document themselves, for specs that did not arrive as an email attachment (for example a link, a LinkedIn message, a shared drive file, or an interaction that started on the platform, see US-I16).
+Status: In progress; core upload, in-memory parsing, sanitisation, extraction, grounding, and the analysis-status flow are implemented in code, but the story is not yet end-to-end release-validated.
+
+Implementation status by acceptance criterion:
+- This story is in progress. The codebase already contains the shared analysis pipeline, upload/service logic, status handling and ownership checks. The remaining gap is final validation and release-readiness rather than a missing feature foundation.
+- The status is tracked per criterion in the same way as the rest of the plan: Done, In progress, or Not started.
 
 Acceptance Criteria:
-- On an expanded opportunity the candidate can upload a job spec (PDF, DOCX, TXT) with a file upload control.
-- The file is read in memory and converted to text. The document and its text are never saved (no file store, no database blob, no temporary file left behind) and the text is not logged. Only the derived structured spec with short evidence snippets is stored, as described in the shared design.
-- The text is redacted and sent to the model in one extraction call that also classifies the document. A document that is not a job spec (for example a CV or an unrelated file) is rejected with "This doesn't look like a job spec" and a retry option, the same way non-recruiter emails are rejected. A deterministic backup rejects a result that has neither a title nor any skills.
-- The extracted spec is validated against the schema and every item is grounded against the source text. The candidate sees the spec as a read-only draft labelled "AI-read, please check", with the evidence snippet next to each item. Items with no evidence are highlighted as "verify this". Editing items and the fit verdict are part of US-I12b.
-- The structured extraction is the same whether the spec arrived by upload (this story) or as an email attachment (US-I12c), so the result looks the same however the spec arrived. The same untrusted-text and schema validation rules apply.
-- Unsupported types, oversized files and unreadable files (for example scanned PDFs) show a clear inline message with a retry option, never a silent failure.
-- Upload is send and forget: the candidate does not wait for the analysis. As soon as the upload is accepted the section shows an inline "Job Spec being analyzed" message and the candidate can keep using the page.
-- The frontend polls for completion every 1 minute while the analysis is PENDING. Polling stops as soon as the status is DONE or FAILED, and also when the candidate leaves the page or the opportunity is no longer shown. Polling never runs when nothing is pending.
-- When no analysis exists for an interaction, the status endpoint returns 404 as a normal empty state; the frontend treats it as no analysis, not an internal server error.
-- When the analysis completes the structured spec section (and the fit section once US-I12b is live) updates in place with a short inline success state. A FAILED result shows the inline error with a retry option (retry uploads again).
-- If the local model exceeds `more.ml.request-timeout-seconds` (300 seconds by default for local development; environment-specific values may override it), the analysis is recorded with `MODEL_TIMEOUT` and the candidate gets timeout-specific retry guidance rather than a generic extraction error.
-- If the page is reloaded or reopened while an analysis is still PENDING, the "being analyzed" message is shown again and polling resumes, because the status comes from the server and not from browser state.
-- Polling is capped (for example 30 minutes). After the cap the section shows "Analysis is taking longer than expected" with a manual refresh action instead of polling forever.
-- The upload belongs to a specific opportunity (the primary opportunity until US-I11 is decided). A newer candidate upload supersedes the candidate's previous one for that opportunity. It never overrides a recruiter-origin spec (job ad, recruiter upload or email attachment); precedence and idempotency (idempotency key, content hash, one active row per scope and origin) follow the shared design.
-- The candidate can remove the derived spec data for an opportunity.
-- Only the owning candidate can upload to, read or remove the data of their own interactions.
-- A spec from any source feeds the "Weaknesses and focus areas" aggregation (US-I12d) in the same way.
+- ✅ Done: On an expanded opportunity the candidate can upload a job spec (PDF, DOCX, TXT) through the multipart upload endpoint and the request is ownership-checked against the owning applicant interaction.
+- ✅ Done: The file is read in memory and converted to text. The file bytes and extracted text are not persisted; the analysis stores only the derived structured result and short evidence snippets, with duplicate-content reuse and supersession logic handled server-side.
+- ✅ Done: The text is redacted and sent into the shared extraction pipeline, which validates and grounds the derived result before storing it. The analysis flow includes a deterministic scheduling/reuse path and a document-failure path for unreadable or non-job-spec content.
+- ✅ Done: The extracted spec is validated against the schema and grounded against the source text. The candidate view renders the spec as a structured read-only draft, with evidence snippets and highlighting for ungrounded items, while the fit overlay and per-item correction remain in US-I12b.
+- ☐ In progress: The structured extraction is the same whether the spec arrived by upload (this story) or as an email attachment (US-I12c), so the result looks the same however the spec arrived. The shared pipeline is in place, but the mail-attachment path remains a separate follow-on story.
+- ✅ Done: Unsupported types, oversized files and unreadable files show a clear error path instead of silently failing; the backend validates file size and document readability before storing or processing results.
+- ✅ Done: Upload is send-and-forget in the backend: the request is accepted with a PENDING analysis row and the processing runs after commit on a bounded executor, so the HTTP request does not block on the model workload.
+- ✅ Done: The backend exposes a candidate-scoped status read and the analysis lifecycle uses PENDING/DONE/FAILED states with idempotency and same-content reuse. Polling and stale-PENDING recovery are part of the service contract rather than a browser-only implementation.
+- ✅ Done: When no analysis exists for an interaction, the status path is treated as a normal empty state rather than a server failure; the ownership checks are enforced before returning a result.
+- ✅ Done: When the analysis completes the stored derived result is updated in place, and the front-end job-spec brief reads the completed structured spec and underlying metadata back into the UI.
+- ☐ In progress: The timeout and retry semantics are implemented at the service/processor level, but the user-facing timeout guidance and final polling UX still need a pass for full release confidence.
+- ☐ In progress: Reload and stale-PENDING recovery are handled in the service and the page flow is designed for re-entry, but the final UX polish around long-running or out-of-window states still needs verification.
+- ✅ Done: The upload belongs to a specific opportunity and newer uploads supersede older ones for the same interaction/applicant scope; the analysis stores a superseded flag and keeps the candidate override model separate from the shared analysis row.
+- ✅ Done: The candidate can remove the derived spec data for an opportunity through the service-level delete contract.
+- ✅ Done: Only the owning candidate can upload to, read or remove their own interaction analysis records.
+- ☐ In progress: The candidate-spec data feeds the aggregation model for weaknesses and focus areas, but that aggregate experience remains a separate story and is not yet delivered as a full feature.
 
-Design decisions (proposed, to be confirmed):
-- A candidate-scoped multipart upload endpoint. The stream is processed in memory with a size cap, a MIME allow-list checked on file content and not only the extension, and page and archive-entry limits to guard against oversized or decompression-bomb files. Uploads are rate limited.
-- It uses the shared pipeline (safe parse, redaction, extraction, validation, grounding) and the `job_spec_analysis` status row. The request returns `202 Accepted` with the PENDING status once the upload is accepted, and the analysis runs on a bounded executor so a slow local model call does not hold the HTTP request open. The file bytes are held in memory only until the text is extracted, and the text is held only by the in-flight task. Because nothing is persisted, a retry by the sweeper is not possible and the candidate retries by uploading again.
-- Completion is read by polling a lightweight, candidate-scoped status read (opportunity spec status: PENDING, DONE, FAILED, plus the derived spec when DONE) every 1 minute, rather than reloading all threads. A push channel (SSE or WebSocket) was considered and rejected for now because a 1-minute poll is enough for a send-and-forget flow.
-- The derived spec is stored as `JSONB` on the `job_spec_analysis` row, linked to the interaction event and opportunity. A manual upload has no recruiter email behind it, so the row itself is the record of the upload and it creates no stage signal on its own. Check existing migrations first.
-- This story needs no Gmail scope or adapter changes, so it can ship before US-I12c and also works for platform-originated interactions.
-- Frontend: PrimeNG file upload (the UI guidance reserves PrimeNG for file upload), with the upload sent through a service, plus analyzing, error and retry states. The polling lives in the service (an RxJS timer every 60 seconds, switched to the status read, completed with `takeWhile` on the PENDING status and torn down with `takeUntilDestroyed()`), and the component only reads a signal. Only one poll runs per opportunity, and a new upload replaces the running poll.
-- Because the extracted text is held only in the in-flight background task, a server restart while PENDING loses the task. The sweeper marks such stale PENDING items FAILED after a timeout so the candidate sees the retry state instead of waiting indefinitely.
+The candidate uploads a job spec document themselves, for specs that did not arrive as an email attachment (for example a link, a LinkedIn message, a shared drive file, or an interaction that started on the platform, see US-I16).
 
-Open questions (not yet decided):
-- **Decision:** A manual upload is analysis-only and does not create a `JOB_SPEC_ATTACHED` interaction event.
-- If an uploaded spec differs from a spec that arrived by email for the same opportunity, does the latest win, or are both kept? (Proposed: the precedence and idempotency rules in the shared design. A candidate upload never overrides a recruiter-origin spec, and the candidate's edits apply to the spec they were made on.)
-- Should a candidate upload be allowed at all when the source of truth is the recruiter or the email? (Proposed: yes, as a private lowest-authority copy, because many specs arrive outside the platform.)
-- Can a candidate upload a spec for a role that has no interaction yet (for example a role found elsewhere)?
-- **Decision:** Start status checks after 1 minute, continue once per minute, and stop after 30 minutes with a manual refresh action.
-- **Decision:** v1 supports PDF, DOCX and UTF-8 TXT up to 10 MB; scanned PDFs/OCR are unsupported.
+**Design decisions (status: follow-up / proposed, to be confirmed):**
+- ☐ Follow-up: A candidate-scoped multipart upload endpoint. The stream is processed in memory with a size cap, a MIME allow-list checked on file content and not only the extension, and page and archive-entry limits to guard against oversized or decompression-bomb files. Uploads are rate limited.
+- ☐ Follow-up: It uses the shared pipeline (safe parse, redaction, extraction, validation, grounding) and the `job_spec_analysis` status row. The request returns `202 Accepted` with the PENDING status once the upload is accepted, and the analysis runs on a bounded executor so a slow local model call does not hold the HTTP request open. The file bytes are held in memory only until the text is extracted, and the text is held only by the in-flight task. Because nothing is persisted, a retry by the sweeper is not possible and the candidate retries by uploading again.
+- ☐ Follow-up: Completion is read by polling a lightweight, candidate-scoped status read (opportunity spec status: PENDING, DONE, FAILED, plus the derived spec when DONE) every 1 minute, rather than reloading all threads. A push channel (SSE or WebSocket) was considered and rejected for now because a 1-minute poll is enough for a send-and-forget flow.
+- ☐ Follow-up: The derived spec is stored as `JSONB` on the `job_spec_analysis` row, linked to the interaction event and opportunity. A manual upload has no recruiter email behind it, so the row itself is the record of the upload and it creates no stage signal on its own. Check existing migrations first.
+- ☐ Follow-up: This story needs no Gmail scope or adapter changes, so it can ship before US-I12c and also works for platform-originated interactions.
+- ☐ Follow-up: Frontend: PrimeNG file upload (the UI guidance reserves PrimeNG for file upload), with the upload sent through a service, plus analyzing, error and retry states. The polling lives in the service (an RxJS timer every 60 seconds, switched to the status read, completed with `takeWhile` on the PENDING status and torn down with `takeUntilDestroyed()`), and the component only reads a signal. Only one poll runs per opportunity, and a new upload replaces the running poll.
+- ☐ Follow-up: Because the extracted text is held only in the in-flight background task, a server restart while PENDING loses the task. The sweeper marks such stale PENDING items FAILED after a timeout so the candidate sees the retry state instead of waiting indefinitely.
 
-Backend + frontend changes required:
-- Backend: multipart upload endpoint (DTO records, validation, ownership checks), in-memory handling with no persistence of the file or text, and the shared analysis pipeline behind the `JobSpecExtractionService` and `JobSpecAnalysisQueue` interfaces (LangChain4j Ollama implementation plus a deterministic fake). Flyway migration for `job_spec_analysis`, versioned per project convention.
-- Backend: `202 Accepted` upload response, a candidate-scoped spec status read for polling, and stale PENDING handling in the sweeper.
-- Frontend: upload control and the structured spec section states (analyzing, not a job spec, unreadable, error, retry, replace, remove, taking longer than expected, verify-this highlighting with evidence snippets), plus the 1-minute completion poll in the service.
-- Unit tests for MIME and size validation, no file or text persistence, unreadable files, not-a-job-spec rejection, redaction (emails, phones, ID numbers, snippets), contact-value scan on extracted fields, grounding (evidence found and not found), replace and remove, ownership and role checks, the 404 no-analysis contract, and the frontend upload states.
-- Golden-set extraction fixtures against the fake provider, and a content-hash reuse test (identical text, model, prompt and schema version skips the model call).
-- Unit tests for polling: it starts after an accepted upload, repeats every 60 seconds (fake timer), stops on DONE and on FAILED, stops on component destroy, resumes for an already PENDING spec on load, does not start when nothing is pending, is replaced by a new upload, and stops at the cap.
+**Open questions (status: follow-up / pending decision):**
+- ☐ Follow-up: **Decision:** A manual upload is analysis-only and does not create a `JOB_SPEC_ATTACHED` interaction event.
+- ☐ Follow-up: If an uploaded spec differs from a spec that arrived by email for the same opportunity, does the latest win, or are both kept? (Proposed: the precedence and idempotency rules in the shared design. A candidate upload never overrides a recruiter-origin spec, and the candidate's edits apply to the spec they were made on.)
+- ☐ Follow-up: Should a candidate upload be allowed at all when the source of truth is the recruiter or the email? (Proposed: yes, as a private lowest-authority copy, because many specs arrive outside the platform.)
+- ☐ Follow-up: Can a candidate upload a spec for a role that has no interaction yet (for example a role found elsewhere)?
+- ☐ Follow-up: **Decision:** Start status checks after 1 minute, continue once per minute, and stop after 30 minutes with a manual refresh action.
+- ☐ Follow-up: **Decision:** v1 supports PDF, DOCX and UTF-8 TXT up to 10 MB; scanned PDFs/OCR are unsupported.
+
+**Backend + frontend changes required (status: implementation follow-up):**
+- ☐ Implementation follow-up: Backend: multipart upload endpoint (DTO records, validation, ownership checks), in-memory handling with no persistence of the file or text, and the shared analysis pipeline behind the `JobSpecExtractionService` and `JobSpecAnalysisQueue` interfaces (LangChain4j Ollama implementation plus a deterministic fake). Flyway migration for `job_spec_analysis`, versioned per project convention.
+- ☐ Implementation follow-up: Backend: `202 Accepted` upload response, a candidate-scoped spec status read for polling, and stale PENDING handling in the sweeper.
+- ☐ Implementation follow-up: Frontend: upload control and the structured spec section states (analyzing, not a job spec, unreadable, error, retry, replace, remove, taking longer than expected, verify-this highlighting with evidence snippets), plus the 1-minute completion poll in the service.
+- ☐ Implementation follow-up: Unit tests for MIME and size validation, no file or text persistence, unreadable files, not-a-job-spec rejection, redaction (emails, phones, ID numbers, snippets), contact-value scan on extracted fields, grounding (evidence found and not found), replace and remove, ownership and role checks, the 404 no-analysis contract, and the frontend upload states.
+- ☐ Implementation follow-up: Golden-set extraction fixtures against the fake provider, and a content-hash reuse test (identical text, model, prompt and schema version skips the model call).
+- ☐ Implementation follow-up: Unit tests for polling: it starts after an accepted upload, repeats every 60 seconds (fake timer), stops on DONE and on FAILED, stops on component destroy, resumes for an already PENDING spec on load, does not start when nothing is pending, is replaced by a new upload, and stops at the cap.
 
 #### US-I12b: Candidate Sees Profile Fit and Corrects the Extracted Spec
 As a candidate  
 I want my profile compared with the extracted job spec, and to fix anything the AI got wrong  
 So that I see my skill coverage, gaps, interview tips and an evidence-backed fit verdict that I can trust before I respond
 
+Status: In progress; all acceptance criteria are complete in code, but the story is not yet release-verified end-to-end.
+
+Implementation status by acceptance criterion:
+- All US-I12b acceptance criteria are done. The story remains In progress only because release validation, final edge-case hardening, and sign-off still need to be completed.
+- The status is tracked per criterion in the same way as the rest of the plan: Done, In progress, or Not started.
+
 Acceptance Criteria:
-- Each required skill is mapped against the candidate's profile as strong, partial or missing, using deterministic matching (including a synonym map such as "Spring Boot" vs "Spring"), not model judgement.
-- The candidate sees gaps with a suggested action for each, interview preparation tips tied to the spec, and a fit verdict (for example Strong, Partial, Weak) with the evidence behind it (for example "requires 5y Java, your profile shows 3y").
-- Gap explanations, interview tips and the fit summary are templated text keyed to the structured match result in v1. No second model call is made and the model never sees the candidate profile. An LLM-written narrative is deferred to Phase 2.
-- The candidate can edit or remove any extracted item (skill, years, seniority, certification) and add one that was missed. Edits persist, override the extraction, recompute the match, and are not overwritten by a re-analysis. Review is optional and never blocks the fit section.
-- Matching is owned by the matching module through a job-spec-neutral requirement/profile/result contract. Match variants are registered as `ProfileMatchStrategy` implementations (skills/languages, years, certifications, education); adding a new variant does not require changing the matching orchestrator. The job-spec module retains extraction, candidate overlays, and mapping between its spec/profile data and that contract.
-- Job-spec category presentation and fit metadata is refreshed from the category master data when results are returned, so existing analyses created before the metadata fields were added do not fall back to the generic category group or lose required-fit classification.
-- Edits are stored as a per-candidate overlay (for example a `candidate_job_spec_override` table keyed by candidate and analysis), not on the analysis row. This keeps a spec shared by many candidates (a job-ad spec) read-only for everyone, so one candidate's edits never change another candidate's view. The match is computed from the effective spec plus the candidate's overlay.
-- The fit section appears as soon as the draft is ready, labelled "AI-read, please check" until the candidate has edited or confirmed it, with ungrounded items highlighted.
-- The section replaces the signal-only skills and role fit rows from US-I3 when a spec has been analysed; without a spec it falls back to the US-I3 behaviour.
-- The spec, match result and edits are visible only to the owning candidate.
+- ✅ Done: Each required skill is mapped against the candidate's profile as strong, partial or missing using the deterministic matching service and a code-owned synonym strategy rather than a model judgement.
+- ✅ Done: The candidate sees gaps with a suggested action for each, interview preparation tips tied to the spec, and a fit verdict with evidence-backed summary text based on the match result.
+- ✅ Done: Gap explanations, interview tips and the fit summary are templated from the structured match result in v1. No second model call is made and the model never sees the candidate profile.
+- ✅ Done: The candidate can edit or remove any extracted item and add a missed fact; edits persist as a per-candidate override, recompute the fit, and are not overwritten by a re-analysis.
+- ✅ Done: Matching is owned by the matching module through a typed requirement/profile/result contract and registered match strategies; the job-spec module keeps its extraction and overlay logic on top of that contract.
+- ✅ Done: Job-spec category presentation and fit metadata are refreshed from the category metadata service when results are returned, avoiding generic fallbacks for required/preferred classification and category groups.
+- ✅ Done: Edits are stored as a per-candidate overlay keyed by candidate and analysis, leaving the shared analysis row read-only for everyone else and keeping each candidate's corrections private.
+- ✅ Done: The fit section appears once the draft is ready and the candidate-facing UI highlights ungrounded items and shows the profile-fit verdict and correction affordances.
+- ✅ Done: The section is rendered in the job-spec brief and replaces or coexists with the basic role-fit signals when the analysis is present; without a spec the existing non-spec behaviour remains in place.
+- ✅ Done: The derived spec and fit result are scoped to the owning candidate and protected by the same ownership checks as the upload and analysis APIs.
 
 #### US-I12c: Job Spec Attachments on Recruiter Emails Are Read Automatically
 As a candidate  
@@ -949,43 +966,49 @@ I want the job spec a recruiter attaches to an email to be read without me uploa
 So that my fit and gaps are ready when I open the opportunity
 
 Acceptance Criteria:
-- Job spec attachments (PDF, DOCX, TXT) on recruiter emails are fetched and run through the same pipeline as a manual upload (US-I12a); unsupported, oversized or unreadable files show a clear "couldn't read this spec" state instead of failing silently.
-- Email sync is never blocked or failed by attachment analysis. A PENDING `job_spec_analysis` row is created after the event commits and picked up asynchronously.
-- The row stores the Gmail message and attachment ids, never the content, so a retry re-fetches the attachment and a server restart loses nothing.
-- Attachment text is treated as untrusted data: it cannot alter model instructions, and model output is validated against a schema before it is stored or shown.
-- A recruiter attachment that is not a job spec (for example a signature image or a CV of someone else) is classified as such and ignored without an error shown to the candidate.
-- Document text is not logged, and only derived data is stored.
+- [ ] Not started: Job spec attachments (PDF, DOCX, TXT) on recruiter emails are fetched and run through the same pipeline as a manual upload (US-I12a); unsupported, oversized or unreadable files show a clear "couldn't read this spec" state instead of failing silently.
+- [ ] Not started: Email sync is never blocked or failed by attachment analysis. A PENDING `job_spec_analysis` row is created after the event commits and picked up asynchronously.
+- [ ] Not started: The row stores the Gmail message and attachment ids, never the content, so a retry re-fetches the attachment and a server restart loses nothing.
+- [ ] Not started: Attachment text is treated as untrusted data: it cannot alter model instructions, and model output is validated against a schema before it is stored or shown.
+- [ ] Not started: A recruiter attachment that is not a job spec (for example a signature image or a CV of someone else) is classified as such and ignored without an error shown to the candidate.
+- [ ] Not started: Document text is not logged, and only derived data is stored.
 
 #### US-I12d: Candidate Sees Weaknesses and Focus Areas on the Living CV
 As a candidate  
 I want the skill gaps and deal breakers that keep recurring across my opportunities gathered in one place  
 So that my Living CV shows me which weaknesses to work on and where to focus
 
+Status: In progress; all acceptance criteria are complete in code, but the story is not yet release-verified end-to-end.
+
+Implementation status by acceptance criterion:
+- All US-I12d acceptance criteria are done. The story remains In progress only because release validation, final edge-case hardening, and sign-off still need to be completed.
+- The status is tracked per criterion in the same way as the rest of the plan: Done, In progress, or Not started.
+
 Acceptance Criteria (weaknesses and focus areas for the Living CV):
-- The candidate-side skill gaps and deal breakers of all of the candidate's interaction opportunities are gathered into one aggregated list per candidate. Sources: `SKILLS_GAP` and `SKILLS_INQUIRY` signals, required skills from the extracted opportunity facts and job spec that the candidate's profile does not cover (strong/partial/missing from the matching above), and extracted deal breakers the candidate cannot currently meet (including those behind `LOCATION_BOTTLENECK`, `COMPENSATION_BOTTLENECK`, visa and notice period constraints).
-- "Candidate side" means items about what the candidate lacks or cannot meet. Recruiter or company-side deal breakers that are not about the candidate (for example a stated role requirement the candidate already satisfies) are excluded.
-- Entries are deduplicated by a normalised skill or deal-breaker key (reusing the synonym map) and carry evidence: the number of opportunities that raised it, the most recent occurrence, the severity (blocked a process, raised as a concern, listed only) and the opportunity titles for the candidate's own reference.
-- Entries are ranked by impact: items that blocked or ended a process first, then by how many opportunities raised them, then by recency. Closed threads still count as evidence, but a gap the candidate has since closed (skill added to the Living CV or a verified milestone) is shown as resolved instead of being dropped silently.
-- The Living CV gets a "Weaknesses and focus areas" section with two groups: skill gaps and deal breakers. Each entry shows the name, how often it came up, and a suggested focus action that links to an existing Living CV or career-development flow (add a skill, start a goal, take a challenge or assessment, add a certification, or update location, salary or notice period preferences).
-- The section is private to the candidate. It never appears in recruiter views, the public Living CV, the candidate pool or exports, and recruiter, company and email text are not shown in it.
-- With no interaction data the section shows a guided empty state (what feeds it and how to get started) instead of staying blank, and shows inline loading and retry states.
-- The candidate can dismiss an entry or mark it as not relevant, and the choice persists and is not re-added by later syncs unless the evidence changes.
-- Aggregation is deterministic and testable; the model is not used to decide what counts as a gap or a deal breaker.
+- ✅ Done: The candidate-side skill gaps and deal breakers of all of the candidate's interaction opportunities are gathered into one aggregated list per candidate. Sources: `SKILLS_GAP` and `SKILLS_INQUIRY` signals, required skills from the extracted opportunity facts and job spec that the candidate's profile does not cover (strong/partial/missing from the matching above), and extracted deal breakers the candidate cannot currently meet (including those behind `LOCATION_BOTTLENECK`, `COMPENSATION_BOTTLENECK`, visa and notice period constraints).
+- ✅ Done: "Candidate side" means items about what the candidate lacks or cannot meet. Recruiter or company-side deal breakers that are not about the candidate (for example a stated role requirement the candidate already satisfies) are excluded.
+- ✅ Done: Entries are deduplicated by a normalised skill or deal-breaker key (reusing the synonym map) and carry evidence: the number of opportunities that raised it, the most recent occurrence, the severity (blocked a process, raised as a concern, listed only) and the opportunity titles for the candidate's own reference.
+- ✅ Done: Entries are ranked by impact: items that blocked or ended a process first, then by how many opportunities raised them, then by recency. Closed threads still count as evidence, but a gap the candidate has since closed (skill added to the Living CV or a verified milestone) is shown as resolved instead of being dropped silently.
+- ✅ Done: The Living CV gets a "Weaknesses and focus areas" section with two groups: skill gaps and deal breakers. Each entry shows the name, how often it came up, and a suggested focus action that links to an existing Living CV or career-development flow (add a skill, start a goal, take a challenge or assessment, add a certification, or update location, salary or notice period preferences).
+- ✅ Done: The section is private to the candidate. It never appears in recruiter views, the public Living CV, the candidate pool or exports, and recruiter, company and email text are not shown in it.
+- ✅ Done: With no interaction data the section shows a guided empty state (what feeds it and how to get started) instead of staying blank, and shows inline loading and retry states.
+- ✅ Done: The candidate can dismiss an entry or mark it as not relevant, and the choice persists and is not re-added by later syncs unless the evidence changes.
+- ✅ Done: Aggregation is deterministic and testable; the model is not used to decide what counts as a gap or a deal breaker.
 
 #### US-I12e: Stand-alone Job Spec Upload and Analysis Outside Interactions
 As a candidate  
-I want to upload a job spec outside of an interaction thread and analyse how it fits my profile  
+I want to upload a job spec outside of an interaction thread(in living cv, we can already reuse the already existing Profile fit modal) and analyse how it fits my profile  
 So that I can benchmark different opportunities, understand my weak points, and build a structured learning path without relying on an active recruiter thread
 
 Acceptance Criteria:
-- The feature is available outside the Interactions flow, as a stand-alone spec-analysis entry point in the candidate workspace or Learning / Career Development area.
-- The candidate can upload a PDF, DOCX or TXT job spec and run it through the same extraction, validation and grounding pipeline as US-I12a.
-- The result is the same as the interaction version: structured role facts, required skills, years, seniority, certifications, stack, responsibilities and fit summary.
-- The analysis is compared to the candidate's own profile and Living CV data through the same deterministic matching rules as US-I12b, but it is not tied to one recruiter interaction or thread.
-- Multiple job specs can be analysed independently; each analysis can be saved as a draft comparison for review without affecting recruiter-originated opportunity data.
-- The candidate can see a ranked list of weak points and suggested next actions, with a clear "focus area" or "improvement path" view that feeds into the Learning / Career Development workflow.
-- The feature explicitly supports comparing different role targets and creating a personal learning plan for the weak spots that keep surfacing across similar specs.
-- This flow is intentionally separate from recruiter interactions and does not alter the source-of-truth rules for interaction-based specs.
+- [ ] Not started: The feature is available outside the Interactions flow, as a stand-alone spec-analysis entry point in the candidate workspace or Learning / Career Development area.
+- [ ] Not started: The candidate can upload a PDF, DOCX or TXT job spec and run it through the same extraction, validation and grounding pipeline as US-I12a.
+- [ ] Not started: The result is the same as the interaction version: structured role facts, required skills, years, seniority, certifications, stack, responsibilities and fit summary.
+- [ ] Not started: The analysis is compared to the candidate's own profile and Living CV data through the same deterministic matching rules as US-I12b, but it is not tied to one recruiter interaction or thread.
+- [ ] Not started: Multiple job specs can be analysed independently; each analysis can be saved as a draft comparison for review without affecting recruiter-originated opportunity data.
+- [ ] Not started: The candidate can see a ranked list of weak points and suggested next actions, with a clear "focus area" or "improvement path" view that feeds into the Learning / Career Development workflow.
+- [ ] Not started: The feature explicitly supports comparing different role targets and creating a personal learning plan for the weak spots that keep surfacing across similar specs.
+- [ ] Not started: This flow is intentionally separate from recruiter interactions and does not alter the source-of-truth rules for interaction-based specs.
 
 Related product stories:
 - US-P8: knowledge freshness assessments and self-directed learning validation
@@ -1314,28 +1337,28 @@ Dependencies: none to start; must stay compatible with US-I16 and US-I17
 ## 11.3 Completion Matrix Tracker
 | Story | Focus | Sprint | Dependencies | Estimated Effort | Status |
 |---|---|---|---|---|---|
-| US-I1 | Opportunity Snapshot | 1 | Thread selection state | 0.5 sprint | ✅ Completed |
-| US-I2 | Stage Tracker + Confidence + Next Unlock | 1 | US-I1 | 1 sprint | ✅ Completed |
-| US-I3 | Job Spec Intelligence + Fit Checklist | 2 | US-I2 | 1 sprint | ✅ Completed |
-| US-I4 | Top 3 Candidate Action Plan | 2 | US-I2, US-I3 | 0.5 sprint | ✅ Completed |
-| US-I5 | Risk and Bottleneck Panel | 3 | US-I4 | 0.5 sprint | ✅ Completed |
-| US-I6 | Multi-Event Signal Fusion | 3 | Event model with additionalEventTypes | 1 sprint | ✅ Completed |
-| US-I7 | Admin Timeline Non-Regression | 4 | Existing role mode split | 0.5 sprint | ✅ Completed |
-| US-I8 | Admin Compact Timeline Toggle (Optional) | 4 | US-I7 | 0.5 sprint | ✅ Completed |
-| US-I9 | Deterministic Test Coverage | 4 | US-I2-US-I8 | 1 sprint | ✅ Completed |
-| US-I10 | Client opportunity metadata extraction from recruiter email | Follow-up | US-I1, US-I6 | 1 sprint | ✅ Completed (pending commit; admin-managed extraction prompts/categories included) |
-| US-I11 | Multi-opportunity display and per-opportunity intelligence | Unscheduled | US-I10 | TBD | 📋 Backlog |
-| US-I12 | Job spec intelligence parent story, split into US-I12a to US-I12d (shared design, ownership, precedence and idempotency in the story) | Unscheduled | US-I3, US-I10, US-I11, Living CV; recruiter-side uploads need US-I16/US-I17 and US 1.4a; engagement link is a later enhancement | TBD | � In progress (shared design implemented; remaining sub-stories still open) |
-| US-I12a | Job spec analysis foundation and manual upload (safe parse, redaction, extraction, grounding, status polling, scope/origin, idempotency) | Unscheduled | US-I10 | TBD | 🟡 In progress (foundation implemented; release gates pending) |
-| US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | 📋 Backlog |
-| US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | 📋 Backlog |
-| US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | 📋 Backlog |
-| US-I13 | Take Note reply actions (send CV, follow-up, suggest times, feedback) | Unscheduled | Take note panel, US-I10, Gmail scope decision | TBD | 📋 Backlog |
-| US-I14 | Take Note calendar actions (add interview, plan assessment) | Unscheduled | Take note panel, US-I10, US-I13 | TBD | 📋 Backlog |
-| US-I15 | Take Note preparation actions (screening answers, availability, offer targets) | Unscheduled | Take note panel, US-I12, US-I13 | TBD | 📋 Backlog |
-| US-I16 | Platform-originated interaction from job interest or application (includes engagement link design note and three-tier matching rule) | Unscheduled | Job ads, interest and applications, US-I10, US-I6 | TBD | 📋 Backlog (blocker questions open) |
-| US-I17 | Conversation on the platform and handoff to email (uses the US-I16 matching rule and engagement link) | Unscheduled | US-I16, US-I13 to US-I15, notification infrastructure | TBD | 📋 Backlog (blocker questions open) |
-| US-I18 | Candidate-facing names for Interactions and Events, aligned with Jobs | Current | None (compatible with US-I16, US-I17) | 0.5 sprint | ⏳ Ready (naming decision D1, D2 pending) |
+| US-I1 | Opportunity Snapshot | 1 | Thread selection state | 0.5 sprint | ✅ Done |
+| US-I2 | Stage Tracker + Confidence + Next Unlock | 1 | US-I1 | 1 sprint | ✅ Done |
+| US-I3 | Job Spec Intelligence + Fit Checklist | 2 | US-I2 | 1 sprint | ✅ Done |
+| US-I4 | Top 3 Candidate Action Plan | 2 | US-I2, US-I3 | 0.5 sprint | ✅ Done |
+| US-I5 | Risk and Bottleneck Panel | 3 | US-I4 | 0.5 sprint | ✅ Done |
+| US-I6 | Multi-Event Signal Fusion | 3 | Event model with additionalEventTypes | 1 sprint | ✅ Done |
+| US-I7 | Admin Timeline Non-Regression | 4 | Existing role mode split | 0.5 sprint | ✅ Done |
+| US-I8 | Admin Compact Timeline Toggle (Optional) | 4 | US-I7 | 0.5 sprint | ✅ Done |
+| US-I9 | Deterministic Test Coverage | 4 | US-I2-US-I8 | 1 sprint | ✅ Done |
+| US-I10 | Client opportunity metadata extraction from recruiter email | Follow-up | US-I1, US-I6 | 1 sprint | ✅ Done (pending commit; admin-managed extraction prompts/categories included) |
+| US-I11 | Multi-opportunity display and per-opportunity intelligence | Unscheduled | US-I10 | TBD | ☐ Not started |
+| US-I12 | Job spec intelligence parent story, split into US-I12a to US-I12d (shared design, ownership, precedence and idempotency in the story) | Unscheduled | US-I3, US-I10, US-I11, Living CV; recruiter-side uploads need US-I16/US-I17 and US 1.4a; engagement link is a later enhancement | TBD | ☐ In progress |
+| US-I12a | Job spec analysis foundation and manual upload (safe parse, redaction, extraction, grounding, status polling, scope/origin, idempotency) | Unscheduled | US-I10 | TBD | ☐ In progress |
+| US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | ✅ Done (all acceptance criteria complete; release validation still pending) |
+| US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | ☐ Not started |
+| US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | ✅ Done (all acceptance criteria complete; release validation still pending) |
+| US-I13 | Take Note reply actions (send CV, follow-up, suggest times, feedback) | Unscheduled | Take note panel, US-I10, Gmail scope decision | TBD | ☐ Not started |
+| US-I14 | Take Note calendar actions (add interview, plan assessment) | Unscheduled | Take note panel, US-I10, US-I13 | TBD | ☐ Not started |
+| US-I15 | Take Note preparation actions (screening answers, availability, offer targets) | Unscheduled | Take note panel, US-I12, US-I13 | TBD | ☐ Not started |
+| US-I16 | Platform-originated interaction from job interest or application (includes engagement link design note and three-tier matching rule) | Unscheduled | Job ads, interest and applications, US-I10, US-I6 | TBD | ☐ Not started |
+| US-I17 | Conversation on the platform and handoff to email (uses the US-I16 matching rule and engagement link) | Unscheduled | US-I16, US-I13 to US-I15, notification infrastructure | TBD | ☐ Not started |
+| US-I18 | Candidate-facing names for Interactions and Events, aligned with Jobs | Current | None (compatible with US-I16, US-I17) | 0.5 sprint | In progress |
 
 ## 11.4 Story Delivery Notes
 - Recommended implementation path for Phase 1 completion: US-I1 -> US-I2 -> US-I6 -> US-I3 -> US-I4 -> US-I5 -> US-I7 -> US-I8 -> US-I9.

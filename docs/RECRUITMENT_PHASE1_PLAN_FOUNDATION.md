@@ -209,13 +209,13 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** have my inbox scanned in a way that distinguishes recruiter outreach, candidate job-search messages, and recruiter-to-recruiter contact
 - **So that** the system does not conflate my roles and incorrectly treat recruiter activity as candidate activity (or vice versa)
 - **Acceptance Criteria:**
-  - User profile supports a `persona` or `activeMailboxMode` model: `CANDIDATE_ONLY`, `RECRUITER_ONLY`, or `HYBRID`
-  - In `HYBRID` mode, the system routes scanning through persona-aware prompts or separate classifier pipelines
-  - Recruiter-sent outreach is classified under the recruiter workflow, while candidate-side replies and job-search messages are classified under the candidate workflow
-  - The same mailbox can include both recruiter behaviour and candidate behaviour without cross-contamination in the thread model
-  - If the user is outreaching as a recruiter while also being contacted for roles, the model keeps these as separate streams with separate context windows and thread ownership
-  - The system records which persona the message was interpreted under, so downstream analytics and event labels are not ambiguous
-  - A manual override or explicit role signal is available when the user has multiple identities in one mailbox
+  - [ ] Not started — User profile supports a `persona` or `activeMailboxMode` model: `CANDIDATE_ONLY`, `RECRUITER_ONLY`, or `HYBRID`
+  - [ ] Not started — In `HYBRID` mode, the system routes scanning through persona-aware prompts or separate classifier pipelines
+  - [ ] Not started — Recruiter-sent outreach is classified under the recruiter workflow, while candidate-side replies and job-search messages are classified under the candidate workflow
+  - [ ] Not started — The same mailbox can include both recruiter behaviour and candidate behaviour without cross-contamination in the thread model
+  - [ ] Not started — If the user is outreaching as a recruiter while also being contacted for roles, the model keeps these as separate streams with separate context windows and thread ownership
+  - [ ] Not started — The system records which persona the message was interpreted under, so downstream analytics and event labels are not ambiguous
+  - [ ] Not started — A manual override or explicit role signal is available when the user has multiple identities in one mailbox
 - **Technical Notes:**
   - Default to separate prompts or separate routing for `RECRUITER_SCAN` and `CANDIDATE_SCAN`
   - Use the sender/author role plus thread ownership and active persona context to decide which classification path to invoke
@@ -234,11 +234,11 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
   - The admin Prompt page gets a persona selector, and the Platform Operations "ML Prompt" page shows the running and latest version per persona (including "Restart pending").
   - `ml_unknown_classification` records which persona and prompt version produced an unknown result, so the admin Review list can be filtered by persona and a recruiter-side gap is not mistaken for a candidate-side one.
 - **Additional Acceptance Criteria (from US-ML11):**
-  - An admin can edit and publish the recruiter prompt separately from the candidate prompt without affecting the other
-  - Both prompts are built from the same shared labels; renaming, regrouping or retiring a label updates both
-  - The persona and prompt version used are stored with each classification and with each unknown-classification review item
-  - A label that has no matching event type in the application blocks publishing for every persona, with the same message
-  - Until the recruiter prompt is published, recruiter-side messages fall back to the candidate prompt and are flagged for review rather than being silently misclassified
+  - [ ] Not started — An admin can edit and publish the recruiter prompt separately from the candidate prompt without affecting the other
+  - [ ] Not started — Both prompts are built from the same shared labels; renaming, regrouping or retiring a label updates both
+  - [ ] Not started — The persona and prompt version used are stored with each classification and with each unknown-classification review item
+  - [ ] Not started — A label that has no matching event type in the application blocks publishing for every persona, with the same message
+  - [ ] Not started — Until the recruiter prompt is published, recruiter-side messages fall back to the candidate prompt and are flagged for review rather than being silently misclassified
 
 **US 1.4: System Calculates Candidate Class (All-Star/Gold/Silver/Bronze)** ✅ *Implemented*
 - **As a** system
@@ -264,10 +264,10 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** control which goals and proof items are visible on my public profile
 - **So that** I can curate my professional presentation
 - **Acceptance Criteria:**
-  - Choose which proof items are visible publicly
-  - Can hide specific goals from Living CV
-  - Privacy settings accessible in profile settings
-  - Settings persist and apply to Living CV display
+  - [ ] Not started — Choose which proof items are visible publicly
+  - [ ] Not started — Can hide specific goals from Living CV
+  - [ ] Not started — Privacy settings accessible in profile settings
+  - [ ] Not started — Settings persist and apply to Living CV display
 - **Components to Create:**
   - `PrivacySettingsComponent` (settings page)
   - `VisibilityToggleComponent` (per-goal/proof toggles)
@@ -284,11 +284,11 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** automatically see all my job applications in one place
 - **So that** I can track where I've applied and follow up strategically
 - **Acceptance Criteria:**
-  - Integration with Gmail/email sync to identify job applications
-  - Parse company name, job title, application date from emails
-  - Link to recruiter if identified
-  - Prevent duplicate application logging
-  - Manually add applications if auto-parse fails
+  - [ ] Not started — Integration with Gmail/email sync to identify job applications
+  - [ ] Not started — Parse company name, job title, application date from emails
+  - [ ] Not started — Link to recruiter if identified
+  - [ ] Not started — Prevent duplicate application logging
+  - [ ] Not started — Manually add applications if auto-parse fails
 - **Implementation:**
   - Extend `EmailSyncService` to parse application confirmations
   - Create `ApplicationService` to manage application records
@@ -304,11 +304,11 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** centralize feedback from all interviews and rejections
 - **So that** I can improve my approach based on patterns
 - **Acceptance Criteria:**
-  - Collect feedback from InteractionEvents (parsed from emails/feedback forms)
-  - Categorize feedback: technical skills, communication, fit, experience, etc.
-  - View reasons for rejections
-  - Get AI-generated improvement suggestions based on patterns
-  - Filter feedback by company, recruiter, date
+  - [ ] Not started — Collect feedback from InteractionEvents (parsed from emails/feedback forms)
+  - [ ] Not started — Categorize feedback: technical skills, communication, fit, experience, etc.
+  - [ ] Not started — View reasons for rejections
+  - [ ] Not started — Get AI-generated improvement suggestions based on patterns
+  - [ ] Not started — Filter feedback by company, recruiter, date
 - **Components to Create:**
   - `FeedbackCollectionComponent` (list of all feedback)
   - `FeedbackAnalysisComponent` (patterns & suggestions)
@@ -329,11 +329,11 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** create a job specification using structured fields (skills, certifications, experience level, proof signals, activity recency)
 - **So that** the system can accurately match candidates' Living CVs to my role requirements
 - **Acceptance Criteria:**
-  - Recruiter fills out job spec form with controlled vocabularies (skills, certifications, years of experience, role type)
-  - Recruiter can mark requirements as must-have or nice-to-have
-  - Job spec data maps directly to Living CV fields (Goals, Proof Items, Candidate Class, Experience)
-  - System validates form completeness before posting
-  - Alias-based candidate matching is enforced (no real identities exposed)
+  - [ ] Not started — Recruiter fills out job spec form with controlled vocabularies (skills, certifications, years of experience, role type)
+  - [ ] Not started — Recruiter can mark requirements as must-have or nice-to-have
+  - [ ] Not started — Job spec data maps directly to Living CV fields (Goals, Proof Items, Candidate Class, Experience)
+  - [ ] Not started — System validates form completeness before posting
+  - [ ] Not started — Alias-based candidate matching is enforced (no real identities exposed)
 - **Components to Create:**
   - `JobSpecFormComponent` (structured fields, toggles for must-have/nice-to-have; `recruiter/job-spec/job-spec-form/`)
   - `JobSpecPreviewComponent` (review before posting; `recruiter/job-spec/job-spec-preview/`)
@@ -367,11 +367,11 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** automatically match recruiter job advertisements to candidate Living CVs
 - **So that** candidates only see curated, relevant opportunities and recruiters receive filtered, high-quality signals
 - **Acceptance Criteria:**
-  - System compares job spec fields against Living CV data (Goals, Proof Items, Candidate Class, Experience)
-  - Candidates see only roles where their Living CV aligns with must-have requirements
-  - Candidates can express interest under their alias (no identity reveal yet)
-  - Recruiters see alias + Living CV snapshot when candidates show interest
-  - Reveal workflow triggers if recruiter wants to unlock candidate identity (US 1.8)
+  - [ ] Not started — System compares job spec fields against Living CV data (Goals, Proof Items, Candidate Class, Experience)
+  - [ ] Not started — Candidates see only roles where their Living CV aligns with must-have requirements
+  - [ ] Not started — Candidates can express interest under their alias (no identity reveal yet)
+  - [ ] Not started — Recruiters see alias + Living CV snapshot when candidates show interest
+  - [ ] Not started — Reveal workflow triggers if recruiter wants to unlock candidate identity (US 1.8)
 - **Components to Create:**
   - `CandidateOpportunityFeedComponent` (curated role list for candidates; `candidate/opportunities/`)
   - `AliasInterestButtonComponent` (candidate expresses interest without revealing identity; `candidate/opportunities/alias-interest-button/`)
@@ -404,14 +404,14 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** see the roles my Living CV makes me eligible for — including roles I'm close to qualifying for — and express interest under my alias
 - **So that** I'm motivated to keep improving, recruiters discover me based on verified growth signals, and my real identity is protected until the right moment
 - **Acceptance Criteria:**
-  - Candidate dashboard shows two sections:
-    - **"Roles You Qualify For"** — roles where Living CV already meets must-have requirements
-    - **"Potential Roles"** — roles where one or two gaps remain, with a specific action to close each gap
-  - Each role card shows alias-safe details: role title, required skills, certifications, match score, and — for Potential Roles — a contextual nudge (e.g. *"Finish your Java milestone to become eligible for 12 potential backend roles"*)
-  - Gap nudges are specific and actionable, not generic (e.g. *"Completing your AWS Certification will qualify you for Cloud Engineer roles"*, *"Update your Living CV to surface more opportunities recruiters are looking for"*)
-  - Candidate can click **"Show Interest"** on any qualifying role, sending an alias-based signal to the recruiter — no identity exposed
-  - Candidate's real identity remains hidden until the recruiter initiates the reveal workflow (US 1.8)
-  - Candidate receives a notification when a recruiter views their interest or requests a reveal
+  - [ ] Not started — Candidate dashboard shows two sections:
+    - [ ] Not started — **"Roles You Qualify For"** — roles where Living CV already meets must-have requirements
+    - [ ] Not started — **"Potential Roles"** — roles where one or two gaps remain, with a specific action to close each gap
+  - [ ] Not started — Each role card shows alias-safe details: role title, required skills, certifications, match score, and — for Potential Roles — a contextual nudge (e.g. *"Finish your Java milestone to become eligible for 12 potential backend roles"*)
+  - [ ] Not started — Gap nudges are specific and actionable, not generic (e.g. *"Completing your AWS Certification will qualify you for Cloud Engineer roles"*, *"Update your Living CV to surface more opportunities recruiters are looking for"*)
+  - [ ] Not started — Candidate can click **"Show Interest"** on any qualifying role, sending an alias-based signal to the recruiter — no identity exposed
+  - [ ] Not started — Candidate's real identity remains hidden until the recruiter initiates the reveal workflow (US 1.8)
+  - [ ] Not started — Candidate receives a notification when a recruiter views their interest or requests a reveal
 - **UX Copy Guidelines (enforced in component templates):**
   - Use *"Potential Roles"* or *"Roles You'll Qualify For"* — never "Unlock"
   - Gap nudge pattern: *"[Complete X] to [become eligible for / qualify for] [N] [role type] roles"*
@@ -862,10 +862,10 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **I want to** understand how my identity is protected and why authenticity matters
 - **So that** I trust the platform and provide accurate information
 - **Acceptance Criteria:**
-  - Onboarding tutorial explains alias system: "Your alias protects you until companies transact"
-  - Warning modal on first proof upload: "False information ruins your reputation and can lead to blocking"
-  - Profile settings page shows: "Companies see your alias until they request reveal. Reveals require subscription or placement fee."
-  - Email notification when company requests reveal: "Company X wants to unlock your identity. Their subscription covers this reveal."
+  - [ ] Not started — Onboarding tutorial explains alias system: "Your alias protects you until companies transact"
+  - [ ] Not started — Warning modal on first proof upload: "False information ruins your reputation and can lead to blocking"
+  - [ ] Not started — Profile settings page shows: "Companies see your alias until they request reveal. Reveals require subscription or placement fee."
+  - [ ] Not started — Email notification when company requests reveal: "Company X wants to unlock your identity. Their subscription covers this reveal."
 - **Components to Create:**
   - `OnboardingTutorialComponent` with alias explanation
   - `ProofUploadWarningModal` with authenticity terms
@@ -918,25 +918,25 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 **Acceptance Criteria:**
 
 *Behaviour — learning mode:*
-- Every time a user navigates to a section via a Quick Access tile or the sidebar, the platform records that navigation event (route + timestamp + userId) in the backend.
-- After a user has accumulated enough events (threshold: 10+ navigation events), the platform computes a "top 5 most visited" list and surfaces that as the user's personalised Quick Access order.
-- New items that the user starts visiting frequently bubble up automatically; items the user never visits sink below the fold (collapsed into a "More" expander).
-- Learning updates run on login or on a lightweight debounce (e.g. recalculate after every 5th navigation event).
+- [ ] Not started — Every time a user navigates to a section via a Quick Access tile or the sidebar, the platform records that navigation event (route + timestamp + userId) in the backend.
+- [ ] Not started — After a user has accumulated enough events (threshold: 10+ navigation events), the platform computes a "top 5 most visited" list and surfaces that as the user's personalised Quick Access order.
+- [ ] Not started — New items that the user starts visiting frequently bubble up automatically; items the user never visits sink below the fold (collapsed into a "More" expander).
+- [ ] Not started — Learning updates run on login or on a lightweight debounce (e.g. recalculate after every 5th navigation event).
 
 *Behaviour — customisation mode:*
-- A "Customise" button (pencil icon) appears in the Quick Access section header.
-- Clicking it opens an edit mode: tiles become draggable; the user can reorder, pin, or hide any tile.
-- Pinned tiles always appear first and are immune to the learning algorithm's reordering.
-- Hidden tiles disappear from Quick Access but remain accessible via main navigation.
-- A "Reset to defaults" option reverts both manual customisations and learned order.
+- [ ] Not started — A "Customise" button (pencil icon) appears in the Quick Access section header.
+- [ ] Not started — Clicking it opens an edit mode: tiles become draggable; the user can reorder, pin, or hide any tile.
+- [ ] Not started — Pinned tiles always appear first and are immune to the learning algorithm's reordering.
+- [ ] Not started — Hidden tiles disappear from Quick Access but remain accessible via main navigation.
+- [ ] Not started — A "Reset to defaults" option reverts both manual customisations and learned order.
 
 *Role awareness:*
-- The available tile set is still filtered by role (APPLICANT tiles are never shown to RECRUITER users etc.); only the order and visibility within the user's allowed set are personalised.
-- If a role change adds new tiles, those appear at the bottom of Quick Access (unranked) until the learning algorithm or user promotes them.
+- [ ] Not started — The available tile set is still filtered by role (APPLICANT tiles are never shown to RECRUITER users etc.); only the order and visibility within the user's allowed set are personalised.
+- [ ] Not started — If a role change adds new tiles, those appear at the bottom of Quick Access (unranked) until the learning algorithm or user promotes them.
 
 *Persistence:*
-- Customisation choices (pinned tiles, hidden tiles, manual order) persist in the backend against the user's profile — not just localStorage — so they survive device changes.
-- Learned order is stored server-side as a ranked tile list, recalculated periodically.
+- [ ] Not started — Customisation choices (pinned tiles, hidden tiles, manual order) persist in the backend against the user's profile — not just localStorage — so they survive device changes.
+- [ ] Not started — Learned order is stored server-side as a ranked tile list, recalculated periodically.
 
 **Components to Create / Update:**
 - `QuickAccessSectionComponent` (replaces the static tile grid in `HomeComponent`; supports edit mode, drag-to-reorder, pin/hide per tile)
@@ -1001,11 +1001,11 @@ UserQuickAccessConfig {
 **So that** the selection is consistent, avoids typos, and links to real company records.
 
 **Acceptance Criteria:**
-- The "Company Alumni" field in the Job Ad form is replaced with a searchable multi-select (PrimeNG `p-multiselect` or `p-autocomplete`) backed by a `GET /api/companies?search=<term>` endpoint.
-- If a recruiter's desired company is not found, they can enter the company's **website URL** instead; the platform will enqueue a background job to look up / create a company record from that URL.
-- Selected companies are stored as `company_id` references (not free-text strings) on the job advertisement.
-- Existing free-text `companyAlumni` field on `JobAdvertisementCreateRequest` / `JobAdvertisementUpdateRequest` is deprecated and removed as part of this story.
-- The backend enforces that at most 10 company alumni can be selected per advert.
+- [ ] Not started — The "Company Alumni" field in the Job Ad form is replaced with a searchable multi-select (PrimeNG `p-multiselect` or `p-autocomplete`) backed by a `GET /api/companies?search=<term>` endpoint.
+- [ ] Not started — If a recruiter's desired company is not found, they can enter the company's **website URL** instead; the platform will enqueue a background job to look up / create a company record from that URL.
+- [ ] Not started — Selected companies are stored as `company_id` references (not free-text strings) on the job advertisement.
+- [ ] Not started — Existing free-text `companyAlumni` field on `JobAdvertisementCreateRequest` / `JobAdvertisementUpdateRequest` is deprecated and removed as part of this story.
+- [ ] Not started — The backend enforces that at most 10 company alumni can be selected per advert.
 
 **Backend changes required:**
 - New endpoint: `GET /api/companies?search=<term>&size=20` — returns `id`, `name`, `logoUrl` for dropdown display.
@@ -1029,13 +1029,13 @@ UserQuickAccessConfig {
 **So that** I can review their Living CVs and decide whether to advance in the hiring process.
 
 **Acceptance Criteria:**
-- Recruiter can navigate to a job ad and see a list of candidates who have clicked "Show Interest" (status: APPLIED)
-- Each applicant is shown under their alias — no real identity exposed
-- Recruiter can open a candidate's Living CV (public, alias-safe view) directly from the applicants list
-- The list shows: alias, class badge, date of interest, and a "View CV" action
-- Recruiter can filter the list by class (All-Star / Gold / Silver / Bronze)
-- Identity reveal from this screen follows the existing reveal workflow (US 1.8)
-- Candidates who have withdrawn their interest are not shown
+- [ ] Not started — Recruiter can navigate to a job ad and see a list of candidates who have clicked "Show Interest" (status: APPLIED)
+- [ ] Not started — Each applicant is shown under their alias — no real identity exposed
+- [ ] Not started — Recruiter can open a candidate's Living CV (public, alias-safe view) directly from the applicants list
+- [ ] Not started — The list shows: alias, class badge, date of interest, and a "View CV" action
+- [ ] Not started — Recruiter can filter the list by class (All-Star / Gold / Silver / Bronze)
+- [ ] Not started — Identity reveal from this screen follows the existing reveal workflow (US 1.8)
+- [ ] Not started — Candidates who have withdrawn their interest are not shown
 
 **Phase:** Phase 2 — depends on US-C1 (interest expression exists), US-R1 (job ad exists), US 1.3a (alias system)
 
@@ -1063,9 +1063,9 @@ Currently the only way to reach a section is via a Quick Access tile on the home
 **Acceptance Criteria:**
 
 *Trigger & placement:*
-- A hamburger icon (☰) sits at the far-left of the `TopbarComponent`, before the logo, on every authenticated page.
-- Clicking it toggles the drawer open/closed. Clicking the overlay also closes it.
-- The drawer is always hamburger-triggered — it never opens automatically or pins itself open on desktop.
+- [ ] Not started — A hamburger icon (☰) sits at the far-left of the `TopbarComponent`, before the logo, on every authenticated page.
+- [ ] Not started — Clicking it toggles the drawer open/closed. Clicking the overlay also closes it.
+- [ ] Not started — The drawer is always hamburger-triggered — it never opens automatically or pins itself open on desktop.
 
 *Drawer content — hierarchy per role (merged when user holds multiple roles):*
 ```
@@ -1094,29 +1094,29 @@ MO_ADMIN
   └── Admin
         └── Outreach ML Export     →  /admin/outreach-ml
 ```
-- If a user holds multiple roles, all permitted sections are merged into one ordered list (Home first, then role-grouped sections).
-- Sections the user's roles do not permit are never rendered — no greyed-out items.
+- [ ] Not started — If a user holds multiple roles, all permitted sections are merged into one ordered list (Home first, then role-grouped sections).
+- [ ] Not started — Sections the user's roles do not permit are never rendered — no greyed-out items.
 
 *Active state:*
-- The section group header (e.g. "Job Opportunities") is highlighted when the current route is anywhere under its prefix.
-- The specific child item (e.g. "My Applications") is highlighted when the current route matches exactly.
-- Both highlights are visible simultaneously (parent accent + child solid highlight).
+- [ ] Not started — The section group header (e.g. "Job Opportunities") is highlighted when the current route is anywhere under its prefix.
+- [ ] Not started — The specific child item (e.g. "My Applications") is highlighted when the current route matches exactly.
+- [ ] Not started — Both highlights are visible simultaneously (parent accent + child solid highlight).
 
 *Interaction with per-section sidebars:*
-- The drawer is **additive** — the existing 80px per-section sidebars are not removed.
-- When the drawer opens, the per-section sidebar on the current page hides for the duration the drawer is open, then restores when it closes. This prevents two simultaneous navigation panels competing for left-side space.
+- [ ] Not started — The drawer is **additive** — the existing 80px per-section sidebars are not removed.
+- [ ] Not started — When the drawer opens, the per-section sidebar on the current page hides for the duration the drawer is open, then restores when it closes. This prevents two simultaneous navigation panels competing for left-side space.
 
 *Logout:*
-- A "Logout" button appears at the bottom of the drawer.
-- The existing logout in the home sidebar is **not removed** — both co-exist.
+- [ ] Not started — A "Logout" button appears at the bottom of the drawer.
+- [ ] Not started — The existing logout in the home sidebar is **not removed** — both co-exist.
 
 *Animations:*
-- Drawer slides in from the left (`transform: translateX(-100%)` → `translateX(0)`).
-- A semi-transparent overlay covers the rest of the page while the drawer is open.
-- Transition: 250–300ms ease.
+- [ ] Not started — Drawer slides in from the left (`transform: translateX(-100%)` → `translateX(0)`).
+- [ ] Not started — A semi-transparent overlay covers the rest of the page while the drawer is open.
+- [ ] Not started — Transition: 250–300ms ease.
 
 *Responsive:*
-- Same toggle behaviour on all screen sizes — no persistent/pinned mode.
+- [ ] Not started — Same toggle behaviour on all screen sizes — no persistent/pinned mode.
 
 ---
 

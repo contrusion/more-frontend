@@ -27,8 +27,9 @@
   justify-content: space-between;
   gap: var(--brief-gap);
   padding: var(--brief-pad);
-  color: var(--color-text-on-dark);
-  background: linear-gradient(135deg, var(--color-header-start) 0%, var(--color-header-mid) 55%, var(--color-header-end) 100%);
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-text-body);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
 }
 
 .brief-heading {
@@ -62,7 +63,7 @@
   padding: 0.1rem 0;
   border: 0;
   background: transparent;
-  color: var(--color-text-on-dark);
+  color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--brief-label-fs);
   font-weight: 400;
@@ -83,14 +84,14 @@
 }
 
 .meta-key {
-  color: var(--color-overlay-header-muted);
+  color: var(--color-text-muted);
   font-weight: 400;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .brief-hint {
-  color: var(--color-overlay-header-muted);
+  color: var(--color-text-secondary);
   font-size: var(--brief-label-fs);
   line-height: 1.4;
 }

@@ -197,6 +197,26 @@ export interface LivingCvStats {
   verifiedProofItems: number;
 }
 
+export type FocusAreaType = 'SKILL' | 'DEAL_BREAKER';
+export type FocusAreaSeverity = 'BLOCKED' | 'CONCERN' | 'LISTED';
+
+export interface WeaknessFocusAreaItem {
+  id: string;
+  name: string;
+  type: FocusAreaType;
+  occurrenceCount: number;
+  lastSeen: string | null;
+  severity: FocusAreaSeverity;
+  suggestedAction: string;
+  opportunityTitles?: string[];
+}
+
+export interface WeaknessFocusAreasSummary {
+  skillGaps: WeaknessFocusAreaItem[];
+  dealBreakers: WeaknessFocusAreaItem[];
+  lastUpdated: string | null;
+}
+
 export interface LivingCv {
   profile: ProfileSummary;
   marketReadinessTier: MarketReadinessTier;

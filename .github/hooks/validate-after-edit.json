@@ -1,0 +1,11 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "type": "command",
+        "windows": "powershell -NoProfile -File .github/hooks/validate-after-edit.ps1",
+        "timeout": 10
+      }
+    ]
+  }
+}

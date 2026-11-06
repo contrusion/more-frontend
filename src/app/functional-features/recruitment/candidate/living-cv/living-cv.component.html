@@ -96,6 +96,12 @@
       <div class="cv-main">
 
         <div class="cv-hero__stats">
+          <div class="cv-hero__stat cv-hero__stat--link" (click)="scrollTo('cv-focus-areas')">
+            <div class="cv-hero__stat-data">
+              <span class="cv-hero__stat-value">{{ totalWeaknessItems() }}</span>
+              <span class="cv-hero__stat-label">Weaknesses</span>
+            </div>
+          </div>
           <div class="cv-hero__stat cv-hero__stat--link" (click)="scrollTo('cv-goals')">
             <div class="cv-hero__stat-data">
               <span class="cv-hero__stat-value">{{ cv()!.stats.completedGoals }}<span class="cv-hero__stat-sub">/{{ cv()!.stats.totalGoals }}</span></span>
@@ -154,116 +160,6 @@
           [isAllStar]="cv()!.isAllStar"
           [publicAlias]="cv()!.profile.publicAlias" />
       }
-
-      <!-- ── GOALS ─────────────────────────────────────── -->
-      <section id="cv-goals" class="cv-panel">
-        <div class="cv-panel__head">
-          <div class="cv-panel__title">
-            <span class="cv-panel__icon">🎯</span>
-            Goals &amp; Progress
-            @if (cv()!.stats.totalGoals > 0) {
-              <span class="cv-panel__count">{{ cv()!.stats.completedGoals }}/{{ cv()!.stats.totalGoals }}</span>
-            }
-          </div>
-          <a routerLink="/personal-development/goals" class="cv-panel__action">
-            {{ cv()!.goals.length ? 'Manage Goals' : '+ Add Goal' }}
-          </a>
-        </div>
-
-        @if (cv()!.goals.length > 0) {
-          <div class="goals-overview">
-            <div class="goals-overview__bar">
-              <div class="goals-overview__fill" [style.width]="goalCompletionPct() + '%'"></div>
-            </div>
-            <div class="goals-overview__labels">
-              <span>{{ goalCompletionPct() }}% complete</span>
-              <span>{{ cv()!.stats.totalMilestones }} milestones · {{ cv()!.stats.verifiedProofItems }} verified proofs</span>
-            </div>
-          </div>
-
-          @if (overdueGoals().length > 0) {
-            <p-message
-              severity="error"
-              [text]="overdueGoals().length + ' goal' + (overdueGoals().length > 1 ? 's are' : ' is') + ' past their target date'"
-              styleClass="goals-message"
-            />
-          }
-          @if (staleGoals().length > 0) {
-            <p-message
-              severity="warn"
-              [text]="staleGoals().length + ' goal' + (staleGoals().length > 1 ? 's are' : ' is') + ' falling behind expected pace'"
-              styleClass="goals-message"
-            />
-          }
-
-          <div class="goal-list">
-            @for (goal of cv()!.goals; track goal.id) {
-              <div class="goal-row" [class.goal-row--expanded]="isGoalExpanded(goal.id)">
-                <div class="goal-row__summary" (click)="toggleGoal(goal.id)">
-                  <span class="goal-dot goal-dot--{{ goal.status | lowercase }}"></span>
-                  <div class="goal-row__info">
-                    <span class="goal-row__title">{{ goal.title }}</span>
-                    <span class="goal-row__meta">{{ getCategoryLabel(goal.category) }} &bull; {{ totalMilestonesFor(goal) }} milestone{{ totalMilestonesFor(goal) !== 1 ? 's' : '' }}</span>
-                  </div>
-                  <div class="goal-row__progress">
-                    <div class="goal-mini-bar">
-                      <div class="goal-mini-fill goal-mini-fill--{{ goal.status | lowercase }}"
-                           [style.width]="progressFor(goal) + '%'"></div>
-                    </div>
-                    <span class="goal-mini-pct">{{ progressFor(goal) }}%</span>
-                  </div>
-                  <span class="goal-badge goal-badge--{{ goal.status | lowercase }}">{{ getStatusLabel(goal.status) }}</span>
-                  @if (isGoalOverdue(goal)) {
-                    <p-tag severity="danger" value="Overdue" styleClass="goal-alert-tag" />
-                  } @else if (isGoalStale(goal)) {
-                    <p-tag severity="warn" value="Falling Behind" styleClass="goal-alert-tag" />
-                  }
-                  <button class="goal-toggle" [attr.aria-expanded]="isGoalExpanded(goal.id)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                         [style.transform]="isGoalExpanded(goal.id) ? 'rotate(180deg)' : 'rotate(0)'">
-                      <polyline points="6 9 12 15 18 9"/>
-                    </svg>
-                  </button>
-                </div>
-
-                @if (isGoalExpanded(goal.id)) {
-                  <div class="goal-row__detail">
-                    @if (goal.description) {
-                      <p class="goal-desc">{{ goal.description }}</p>
-                    }
-                    @if (goal.milestones.length > 0) {
-                      <div class="milestone-track">
-                        @for (ms of goal.milestones; track ms.id) {
-                          <div class="ms-step" [class.ms-step--done]="ms.completionPercentage === 100">
-                            <div class="ms-step__node">
-                              @if (ms.completionPercentage === 100) {
-                                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
-                              } @else {
-                                <span class="ms-step__pct-label">{{ ms.completionPercentage }}%</span>
-                              }
-                            </div>
-                            <span class="ms-step__title">{{ ms.title }}</span>
-                          </div>
-                        }
-                      </div>
-                    } @else {
-                      <p class="goal-no-ms">No milestones recorded yet.</p>
-                    }
-                    @if (goal.targetDate) {
-                      <p class="goal-due">📅 Due {{ formatDate(goal.targetDate) }}</p>
-                    }
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        } @else {
-          <div class="cv-empty">
-            <div class="cv-empty__icon">🎯</div>
-            <p>No goals yet. <a routerLink="/personal-development/goals">Set your first goal</a> to start building your Living CV.</p>
-          </div>
-        }
-      </section>
 
       <!-- ── WORK EXPERIENCE ───────────────────────────── -->
       <section id="cv-work" class="cv-panel">
@@ -547,6 +443,181 @@
         }
       </section>
 
+      <!-- ── WEAKNESSES & FOCUS AREAS ─────────────────── -->
+      <section id="cv-focus-areas" class="cv-panel focus-panel">
+        <div class="cv-panel__head">
+          <div class="cv-panel__title">
+            <span class="cv-panel__icon">🧭</span>
+            Weaknesses &amp; focus areas
+            @if (hasWeaknessFocusData()) {
+              <span class="cv-panel__count">{{ totalWeaknessItems() }}</span>
+            }
+          </div>
+        </div>
+
+        @if (weaknessFocusLoading()) {
+          <div class="state-block state-block--loading">
+            <div class="cv-spinner"></div>
+            <p>Reviewing your focus areas…</p>
+          </div>
+        } @else if (weaknessFocusError()) {
+          <div class="state-block state-block--error">
+            <div class="state-block__icon">⚠️</div>
+            <h3>We couldn’t load your focus areas.</h3>
+            <p>{{ weaknessFocusError() }}</p>
+            <button class="cv-secondary-button" type="button" (click)="weaknessFocusError.set(null); weaknessFocusLoading.set(true); ngOnInit()">Retry</button>
+          </div>
+        } @else if (!hasWeaknessFocusData()) {
+          <div class="state-block state-block--empty">
+            <div class="state-block__icon">🎯</div>
+            <h3>No focus areas yet</h3>
+            <p>As your interviews and opportunities surface recurring gaps, this area will show the skills and constraints to tackle next.</p>
+            <a class="cv-secondary-button" routerLink="/personal-development/goals">Add a goal</a>
+          </div>
+        } @else {
+          <div class="focus-grid">
+            @for (group of weaknessFocusGroups(); track group.key) {
+              <div class="focus-group">
+                <div class="focus-group__header">
+                  <h3>{{ group.label }}</h3>
+                  <span>{{ group.items.length }}</span>
+                </div>
+
+                <ul class="focus-list">
+                  @for (item of group.items; track item.id) {
+                    <li class="focus-item">
+                      <div class="focus-item__meta">
+                        <span class="focus-item__tag focus-item__tag--{{ focusSeverityTone(item.severity) }}">{{ item.severity }}</span>
+                        <span class="focus-item__type">{{ focusAreaTypeLabel(item.type) }}</span>
+                      </div>
+                      <div class="focus-item__body">
+                        <div>
+                          <strong>{{ item.name }}</strong>
+                          <p>{{ item.occurrenceCount }} mention{{ item.occurrenceCount > 1 ? 's' : '' }} · last seen {{ formatFocusDate(item.lastSeen) }}</p>
+                        </div>
+                        <div class="focus-item__action">
+                          <span>{{ item.suggestedAction }}</span>
+                        </div>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          </div>
+        }
+      </section>
+
+      <!-- ── GOALS ─────────────────────────────────────── -->
+      <section id="cv-goals" class="cv-panel">
+        <div class="cv-panel__head">
+          <div class="cv-panel__title">
+            <span class="cv-panel__icon">🎯</span>
+            Goals &amp; Progress
+            @if (cv()!.stats.totalGoals > 0) {
+              <span class="cv-panel__count">{{ cv()!.stats.completedGoals }}/{{ cv()!.stats.totalGoals }}</span>
+            }
+          </div>
+          <a routerLink="/personal-development/goals" class="cv-panel__action">
+            {{ cv()!.goals.length ? 'Manage Goals' : '+ Add Goal' }}
+          </a>
+        </div>
+
+        @if (cv()!.goals.length > 0) {
+          <div class="goals-overview">
+            <div class="goals-overview__bar">
+              <div class="goals-overview__fill" [style.width]="goalCompletionPct() + '%'"></div>
+            </div>
+            <div class="goals-overview__labels">
+              <span>{{ goalCompletionPct() }}% complete</span>
+              <span>{{ cv()!.stats.totalMilestones }} milestones · {{ cv()!.stats.verifiedProofItems }} verified proofs</span>
+            </div>
+          </div>
+
+          @if (overdueGoals().length > 0) {
+            <p-message
+              severity="error"
+              [text]="overdueGoals().length + ' goal' + (overdueGoals().length > 1 ? 's are' : ' is') + ' past their target date'"
+              styleClass="goals-message"
+            />
+          }
+          @if (staleGoals().length > 0) {
+            <p-message
+              severity="warn"
+              [text]="staleGoals().length + ' goal' + (staleGoals().length > 1 ? 's are' : ' is') + ' falling behind expected pace'"
+              styleClass="goals-message"
+            />
+          }
+
+          <div class="goal-list">
+            @for (goal of cv()!.goals; track goal.id) {
+              <div class="goal-row" [class.goal-row--expanded]="isGoalExpanded(goal.id)">
+                <div class="goal-row__summary" (click)="toggleGoal(goal.id)">
+                  <span class="goal-dot goal-dot--{{ goal.status | lowercase }}"></span>
+                  <div class="goal-row__info">
+                    <span class="goal-row__title">{{ goal.title }}</span>
+                    <span class="goal-row__meta">{{ getCategoryLabel(goal.category) }} &bull; {{ totalMilestonesFor(goal) }} milestone{{ totalMilestonesFor(goal) !== 1 ? 's' : '' }}</span>
+                  </div>
+                  <div class="goal-row__progress">
+                    <div class="goal-mini-bar">
+                      <div class="goal-mini-fill goal-mini-fill--{{ goal.status | lowercase }}"
+                           [style.width]="progressFor(goal) + '%'"></div>
+                    </div>
+                    <span class="goal-mini-pct">{{ progressFor(goal) }}%</span>
+                  </div>
+                  <span class="goal-badge goal-badge--{{ goal.status | lowercase }}">{{ getStatusLabel(goal.status) }}</span>
+                  @if (isGoalOverdue(goal)) {
+                    <p-tag severity="danger" value="Overdue" styleClass="goal-alert-tag" />
+                  } @else if (isGoalStale(goal)) {
+                    <p-tag severity="warn" value="Falling Behind" styleClass="goal-alert-tag" />
+                  }
+                  <button class="goal-toggle" [attr.aria-expanded]="isGoalExpanded(goal.id)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                         [style.transform]="isGoalExpanded(goal.id) ? 'rotate(180deg)' : 'rotate(0)'">
+                      <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                  </button>
+                </div>
+
+                @if (isGoalExpanded(goal.id)) {
+                  <div class="goal-row__detail">
+                    @if (goal.description) {
+                      <p class="goal-desc">{{ goal.description }}</p>
+                    }
+                    @if (goal.milestones.length > 0) {
+                      <div class="milestone-track">
+                        @for (ms of goal.milestones; track ms.id) {
+                          <div class="ms-step" [class.ms-step--done]="ms.completionPercentage === 100">
+                            <div class="ms-step__node">
+                              @if (ms.completionPercentage === 100) {
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                              } @else {
+                                <span class="ms-step__pct-label">{{ ms.completionPercentage }}%</span>
+                              }
+                            </div>
+                            <span class="ms-step__title">{{ ms.title }}</span>
+                          </div>
+                        }
+                      </div>
+                    } @else {
+                      <p class="goal-no-ms">No milestones recorded yet.</p>
+                    }
+                    @if (goal.targetDate) {
+                      <p class="goal-due">📅 Due {{ formatDate(goal.targetDate) }}</p>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="cv-empty">
+            <div class="cv-empty__icon">🎯</div>
+            <p>No goals yet. <a routerLink="/personal-development/goals">Set your first goal</a> to start building your Living CV.</p>
+          </div>
+        }
+      </section>
+
       <!-- ── REFERENCES ────────────────────────────────── -->
       <section id="cv-refs" class="cv-panel">
         <div class="cv-panel__head">
@@ -671,6 +742,11 @@
             <h3 class="sidebar-card__title">Jump to</h3>
           </div>
           <nav class="cv-nav">
+            <div class="cv-nav__item" (click)="scrollTo('cv-focus-areas')">
+              <span class="cv-nav__icon">🧭</span>
+              <span class="cv-nav__label">Weaknesses</span>
+              <span class="cv-nav__count">{{ totalWeaknessItems() }}</span>
+            </div>
             <div class="cv-nav__item" (click)="scrollTo('cv-goals')">
               <span class="cv-nav__icon">🎯</span>
               <span class="cv-nav__label">Goals</span>

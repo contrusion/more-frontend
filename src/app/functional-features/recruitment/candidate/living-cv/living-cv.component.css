@@ -2,6 +2,205 @@
    Living CV — full redesign
    ════════════════════════════════════════════════════════ */
 
+.state-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+  padding: 1.5rem 1.25rem;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 1rem;
+  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-bg-page) 100%);
+}
+
+.state-block__icon {
+  font-size: 1.75rem;
+}
+
+.state-block h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: clamp(1rem, 1.2vw, 1.1rem);
+}
+
+.state-block p {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  max-width: 38rem;
+}
+
+.cv-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0.55rem 1rem;
+  border-radius: 9999px;
+  border: 1px solid var(--color-primary);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  text-decoration: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.cv-secondary-button:hover {
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+}
+
+.focus-panel {
+  overflow: hidden;
+}
+
+.focus-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.focus-group {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.focus-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  background: linear-gradient(180deg, rgba(14, 165, 233, 0.06), rgba(148, 163, 184, 0.04));
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.focus-group__header h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--color-text-primary);
+  font-weight: 700;
+}
+
+.focus-group__header span {
+  min-width: 1.7rem;
+  height: 1.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.focus-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.focus-item {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0.8rem;
+  padding: 0.8rem 0.9rem;
+  background: linear-gradient(180deg, var(--color-surface), var(--color-bg-page));
+}
+
+.focus-item__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.focus-item__tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.focus-item__tag--danger {
+  color: var(--color-danger-strong);
+  background: var(--color-danger-bg);
+}
+
+.focus-item__tag--warn {
+  color: var(--color-warning-strong);
+  background: var(--color-warning-bg);
+}
+
+.focus-item__tag--info {
+  color: var(--color-info-strong);
+  background: var(--color-info-bg);
+}
+
+.focus-item__type {
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.focus-item__body {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+
+.focus-item strong {
+  display: block;
+  color: var(--color-text-primary);
+  font-size: 0.96rem;
+  margin-bottom: 0.22rem;
+}
+
+.focus-item p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+.focus-item__action {
+  max-width: 12rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--color-border-subtle);
+  background: rgba(14, 165, 233, 0.04);
+  color: var(--color-text-primary);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 700px) {
+  .focus-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .focus-item__body {
+    flex-direction: column;
+  }
+
+  .focus-item__action {
+    max-width: none;
+  }
+}
+
 /* ── Page wrapper ────────────────────────────────────── */
 .cv-page {
   background: var(--color-bg-page);

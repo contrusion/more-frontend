@@ -11,7 +11,16 @@ describe('LivingCvComponent', () => {
     jasmine.clock().install();
     jasmine.clock().mockDate(new Date('2025-01-01'));
 
-    const service = jasmine.createSpyObj('LivingCvService', ['getLivingCv']);
+    const service = jasmine.createSpyObj('LivingCvService', ['getLivingCv', 'getWeaknessesAndFocusAreas']);
+    service.getWeaknessesAndFocusAreas.and.returnValue(of({
+      skillGaps: [
+        { id: 'g1', name: 'System Design', type: 'SKILL', occurrenceCount: 3, lastSeen: '2024-12-15', severity: 'BLOCKED', suggestedAction: 'Add a system design goal', opportunityTitles: ['Platform Engineer'] }
+      ],
+      dealBreakers: [
+        { id: 'd1', name: 'Location flexibility', type: 'DEAL_BREAKER', occurrenceCount: 2, lastSeen: '2024-12-18', severity: 'CONCERN', suggestedAction: 'Update your location preferences', opportunityTitles: ['Senior Frontend'] }
+      ],
+      lastUpdated: '2024-12-18'
+    }));
     service.getLivingCv.and.returnValue(of({
       profile: {
         firstName: 'Jane',
@@ -108,5 +117,26 @@ describe('LivingCvComponent', () => {
     expect(component.averageTenureMonths()).toBe(12);
     expect(component.totalBigCompanies()).toBe(2);
     expect(component.formatTenure(12)).toBe('1y');
+  });
+
+  it('should surface the candidate-only weakness and focus summary', () => {
+    const summary = component.getWeaknessFocusSummary();
+    expect(summary.skillGaps.length).toBe(1);
+    expect(summary.dealBreakers.length).toBe(1);
+    expect(summary.skillGaps[0].name).toBe('System Design');
+    expect(summary.dealBreakers[0].type).toBe('DEAL_BREAKER');
+  });
+
+  it('should show an empty state when there are no weakness or focus items', () => {
+    component.weaknessFocus.set({ skillGaps: [], dealBreakers: [], lastUpdated: null });
+    expect(component.hasWeaknessFocusData()).toBeFalse();
+    expect(component.weaknessFocusGroups().length).toBe(0);
+  });
+
+  it('should expose weaknesses in the visible summary navigation', () => {
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Weaknesses');
+    const summary = fixture.nativeElement.querySelectorAll('.cv-hero__stat-label');
+    expect(Array.from(summary).some((el: Element) => el.textContent?.trim() === 'Weaknesses')).toBeTrue();
   });
 });
