@@ -139,4 +139,9 @@ describe('LivingCvComponent', () => {
     const summary = fixture.nativeElement.querySelectorAll('.cv-hero__stat-label');
     expect(Array.from(summary).some((el: Element) => el.textContent?.trim() === 'Weaknesses')).toBeTrue();
   });
+
+  it('should surface the job-spec fit upload inside the Living CV experience', () => {
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Choose job spec');
+  });
 });

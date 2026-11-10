@@ -811,6 +811,7 @@ This story is delivered as four stories that share one analysis pipeline. They d
 | US-I12d | Living CV "Weaknesses and focus areas", aggregated from the candidate's interactions (does not need a spec to be uploaded) |
 | US-I12e | Stand-alone job spec analysis outside interactions: upload any spec, compare it to the candidate profile, and generate a personal learning path for weak points |
 | US-I12f | Placeholder action to launch the improvement-plan flow from a weak point, without executing any behavior yet |
+| US-I12g | Candidate-pasted job spec text input (copy/paste) as an optional analysis entry path, pending product-need and security-design exploration |
 
 #### Current status assessment for the remaining implementation work (as of 2026-11-04)
 
@@ -998,17 +999,18 @@ Acceptance Criteria (weaknesses and focus areas for the Living CV):
 #### US-I12e: Stand-alone Job Spec Upload and Analysis Outside Interactions
 As a candidate  
 I want to upload a job spec outside of an interaction thread(in living cv, we can already reuse the already existing Profile fit modal) and analyse how it fits my profile  
-So that I can benchmark different opportunities, understand my weak points, and build a structured learning path without relying on an active recruiter thread
+So that I can benchmark different opportunities, understand my weak points, and build a structured learning path without relying on an active recruiter thread. This must reuse/call 
+services in US-I12a as much as possible - where not possible, let's discuss.
 
 Acceptance Criteria:
-- [ ] Not started: The feature is available outside the Interactions flow, as a stand-alone spec-analysis entry point in the candidate workspace or Learning / Career Development area.
-- [ ] Not started: The candidate can upload a PDF, DOCX or TXT job spec and run it through the same extraction, validation and grounding pipeline as US-I12a.
-- [ ] Not started: The result is the same as the interaction version: structured role facts, required skills, years, seniority, certifications, stack, responsibilities and fit summary.
-- [ ] Not started: The analysis is compared to the candidate's own profile and Living CV data through the same deterministic matching rules as US-I12b, but it is not tied to one recruiter interaction or thread.
-- [ ] Not started: Multiple job specs can be analysed independently; each analysis can be saved as a draft comparison for review without affecting recruiter-originated opportunity data.
-- [ ] Not started: The candidate can see a ranked list of weak points and suggested next actions, with a clear "focus area" or "improvement path" view that feeds into the Learning / Career Development workflow.
-- [ ] Not started: The feature explicitly supports comparing different role targets and creating a personal learning plan for the weak spots that keep surfacing across similar specs.
-- [ ] Not started: This flow is intentionally separate from recruiter interactions and does not alter the source-of-truth rules for interaction-based specs.
+- ✅ Done: The feature is available outside the Interactions flow as a stand-alone candidate entry point in the Career Development workspace, with the matching brief and fit modal adapted from the interaction flow for this different context.
+- ✅ Done: The candidate can upload a PDF, DOCX or TXT job spec through the same extraction and fit flow as US-I12a, while remaining independent of a recruiter interaction.
+- ✅ Done: The result uses the same structured role facts and fit data services as the interaction version, adapted for the stand-alone candidate context.
+- ✅ Done: The analysis is compared to the candidate's own profile and Living CV data through the same deterministic matching rules as US-I12b, while remaining candidate-scoped and independent of a specific recruiter thread.
+- ☐ In progress: Multiple job specs can be analysed and listed independently (interaction-linked and standalone scans). Pending comparison.
+- ☐ Not started: The candidate can see a ranked list of weak points and suggested next actions, with a clear "focus area" or "improvement path" view that feeds into the Learning / Career Development workflow.
+- ☐ Not started: The feature explicitly supports comparing different role targets and creating a personal learning plan for the weak spots that keep surfacing across similar specs.
+- ✅ Done: This flow is implemented as a separate candidate-scoped path and does not replace recruiter-interaction source-of-truth behaviour.
 
 Related product stories:
 - US-P8: knowledge freshness assessments and self-directed learning validation
@@ -1044,6 +1046,8 @@ Acceptance Criteria:
 - The action should not interfere with file upload, existing Quick Actions or modal controls; it is a no-op CTA for the next story.
 - The real behaviour is deliberately deferred to a dedicated follow-on interaction story, so the UI is present without introducing false functionality.
 
+**Refinement note:** this placeholder must be treated as the front door to the growth loop, not as a standalone UI element. The real implementation should be created as a follow-on story that links a diagnosed weak point to the correct next action: a verified skill to retest, a knowledge freshness assessment to complete, or a role-pathway milestone to activate. The actual orchestration belongs in the candidate growth workflow, and should be explicitly connected to the assessment + pathway + analytics stories in the market-readiness set.
+
 Future follow-on story (Interaction phase):
 - A dedicated story will define the actual improvement-plan orchestration: selecting the weak skill or gap, creating a focused learning task or pathway step, linking it to the relevant assessment or challenge, and tracking completion back into the candidate's growth score for US-P5.
 
@@ -1054,6 +1058,26 @@ Frontend changes required:
 
 Phase: Phase 1 (UI placeholder only)  
 Dependencies: US-I12b, US-I12e
+
+#### US-I12g: Candidate Pastes Job Spec Text for Analysis (Exploration Story)
+As a candidate  
+I want to paste a job spec directly as text when I cannot upload a file  
+So that I can still run a fit analysis without needing document upload support first
+
+Status: Not started; this story is intentionally exploratory and must not be implemented until product need and security design are confirmed.
+
+Scope note (mandatory before implementation):
+- The need for a copy-paste spec path is not yet confirmed against real user behavior and should be validated first.
+- Security and abuse design is not yet approved and must be completed before any implementation work.
+
+Acceptance Criteria (exploration and design only in this phase):
+- A discovery decision records whether the copy-paste entry path is needed in addition to file upload, including target users and expected usage frequency.
+- A security design is produced and approved, covering at minimum: input size limits, sanitisation and validation, prompt-injection handling, sensitive-data redaction expectations, retention/no-retention rules, logging constraints, and abuse/rate-limiting controls.
+- A UX decision is documented for where text paste would live (stand-alone page, modal, or both) and how it coexists with file upload without creating duplicated or conflicting flows.
+- If approved to proceed, implementation is scheduled as a follow-on execution story; if not approved, this story is closed with rationale and no code changes.
+
+Phase: Backlog, design and product validation required before scheduling implementation  
+Dependencies: US-I12a, US-I12b, security review sign-off, product discovery sign-off
 
 Design decisions (proposed, to be confirmed) for US-I12b to US-I12d, in addition to the shared design above:
 - Gmail access: the existing `gmail.readonly` scope already allows downloading attachments, so no new consent is needed. `GmailInboundEmailSourceAdapter` currently reads only text parts, so it must also collect parts with a filename and `body.attachmentId` and fetch them through the Gmail attachments API, with a MIME allow-list and a size cap.
@@ -1353,6 +1377,9 @@ Dependencies: none to start; must stay compatible with US-I16 and US-I17
 | US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | ✅ Done (all acceptance criteria complete; release validation still pending) |
 | US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | ☐ Not started |
 | US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | ✅ Done (all acceptance criteria complete; release validation still pending) |
+| US-I12e | Stand-alone job spec upload and analysis outside interactions (saved analysis list in progress; weak-point ranking and learning-path comparison still pending) | Unscheduled | US-I12a, US-I12b, US-P4, US-P5, US-P8, US-P9 | TBD | ☐ In progress |
+| US-I12f | Placeholder "Launch improvement plan" CTA from weak points (UI no-op only) | Unscheduled | US-I12b, US-I12e | TBD | ☐ Not started |
+| US-I12g | Candidate-pasted job spec text input path (copy/paste) with product-need and security-design exploration first | Unscheduled | US-I12a, US-I12b, security review sign-off, product discovery sign-off | TBD | ☐ Not started |
 | US-I13 | Take Note reply actions (send CV, follow-up, suggest times, feedback) | Unscheduled | Take note panel, US-I10, Gmail scope decision | TBD | ☐ Not started |
 | US-I14 | Take Note calendar actions (add interview, plan assessment) | Unscheduled | Take note panel, US-I10, US-I13 | TBD | ☐ Not started |
 | US-I15 | Take Note preparation actions (screening answers, availability, offer targets) | Unscheduled | Take note panel, US-I12, US-I13 | TBD | ☐ Not started |

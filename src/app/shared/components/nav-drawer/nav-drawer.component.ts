@@ -74,7 +74,8 @@ const getAllSections = (authService: AuthService): NavSection[] => [
     routePrefix: '/jobs',
     children: [
       { label: 'Opportunities', route: '/jobs/opportunities' },
-      { label: 'My Applications', route: '/jobs/applications' }
+      { label: 'My Applications', route: '/jobs/applications' },
+      { label: 'Role Fit Assessment', route: '/jobs/job-spec-fit' }
     ]
   },
   {

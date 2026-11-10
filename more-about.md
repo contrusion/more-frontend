@@ -15,6 +15,13 @@ This approach transforms hiring from static resumes into **dynamic growth trajec
 
 ---
 
+
+1. Ingest the job and the 
+2. candidate profile
+3. Trust the evidence
+4. Diagnose the gap
+5. Turn the gap into an action
+
 ## Problem Statement
 Current recruitment platforms (LinkedIn, company portals, job boards) are fragmented and siloed. Candidates struggle with lack of transparency, recruiters juggle multiple tools, and companies face inefficiencies in hiring. Key issues include:
 

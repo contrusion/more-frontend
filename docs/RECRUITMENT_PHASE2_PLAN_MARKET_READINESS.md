@@ -69,7 +69,7 @@ Phase 2 also introduces **Talent Personas**, a **System-Guided Career Pathway**,
 |--------|--------|
 | Verified certification | 500 |
 | Verified skill | 200 |
-| Unverified skill | 20 |
+| Unverified skill | 0 |
 
 ### 4. Years of Experience
 
@@ -126,6 +126,7 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 **Acceptance Criteria:**
 - Score is computed by summing all applicable points from the scoring model above
+- Unverified skills contribute **0** points to Market Readiness and profile strength signals; only `VERIFIED` skills contribute skill points
 - Score and tier persisted on `Applicant` as `marketReadinessScore` and `marketReadinessTier`
 - Recalculated weekly (extending the existing `CandidateClassScheduler`) and on demand when a profile section is updated (event-driven — trigger on goal/certification/experience save)
 - `CandidateSearchResultDto` returns `marketReadinessTier` + `marketReadinessScore` in place of (or alongside) the old `candidateClass`
@@ -227,18 +228,23 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 **Acceptance Criteria:**
 - Candidate selects a target role (e.g. "Senior Software Engineer", "VP of Marketing") from a searchable list
+- Candidate can also access the role-fit modal directly from `/jobs/opportunities` on a job card or opportunity detail view, then run a fit analysis against their current Living CV
+- Exact product flow: **view posted role → compare profile → review gap → accept or decline growth plan → only then active queue starts**
 - System generates a **career pathway** based on market data for that role:
   - Required skills
   - Common certifications
   - Expected portfolio pieces / proof types
   - Typical experience gaps vs candidate's current Living CV
+- Candidate must explicitly accept the pathway before it becomes their active improvement queue; activation is opt-in, never forced
 - Candidate can customise the career pathway:
   - Check off items already completed (auto-detected where possible from Living CV)
   - Re-order steps by personal timeline
   - Add custom goals alongside system-generated steps
+- Completing goals in the active queue contributes to both **Market Readiness points** and **profile strength**; only valid, verified evidence counts toward these totals
 - Activating the career pathway awards **+50 pts**
 - career pathway is visible on the candidate's Living CV (public — shows progress % to recruiters)
 - Only one active career pathway at a time; previous career pathways archived
+- If the candidate declines the recommendation, the role-fit analysis remains available for review but no active improvement queue is created until they opt in
 
 **Components to Create:**
 - `PathwaySelectorComponent` (`candidate/career-pathway/career pathway-selector/`) — searchable role picker
@@ -437,6 +443,235 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 ---
 
+### Pathway Architecture: Generic Templates + Candidate-Specific Adaptation
+
+The platform needs two layers of learning guidance:
+
+1. **Generic pathway templates** — reusable role-based learning blueprints, authored and maintained by platform admins or content editors.
+2. **Candidate-specific pathways** — personalised versions of those templates, adapted to each candidate's current profile gaps, role-fit weaknesses, skill verification status, and knowledge freshness.
+
+The core principle is that the system should never ask the candidate to start from a blank AI-generated list. The canonical library should be governed, structured, and reviewable; the AI layer should select, rank, and sequence the best next steps from that library based on the candidate's actual state.
+
+#### Generic pathways
+Generic pathways are the foundation of the platform curriculum. They are standard roadmaps for common target roles or skill areas, such as:
+- Java + Spring Boot engineer pathway
+- Frontend React + TypeScript growth path
+- Cloud fundamentals pathway
+- Product analytics / SQL pathway
+- Senior marketing / growth role pathway
+
+These templates should include:
+- required skills
+- certifications and assessment checkpoints
+- proof requirements and portfolio milestones
+- prerequisite ordering
+- expected time-to-target or milestone pacing
+
+These are ideal for admin-authoring because they are reusable, governable, and easier to validate for quality and trust.
+
+#### Candidate-specific pathways
+Candidate-specific pathways are generated from structured candidate data:
+- current skills and verified status
+- role-fit gaps
+- weak points from the job-spec comparison
+- knowledge freshness assessment status
+- target role and persona
+- past career-pathway progress
+- existing goals and completed milestones
+
+Example:
+- Candidate target role: Senior Backend Engineer
+- Current status: Java verified, Kafka missing, cloud knowledge stale
+- System recommendation: adapt the backend engineering template and prioritise Kafka + cloud readiness before lower-impact enrichment goals
+
+This is the personal execution layer: the system is not generating a new learning plan from nothing, it is adapting platform-approved content to the candidate's actual gap profile.
+
+#### Where AI belongs
+AI is most valuable in the recommendation and sequencing layer:
+- rank the highest-impact missing skills for the candidate
+- decide which generic pathway best matches the target role
+- sequence the next most useful milestone based on readiness and urgency
+- generate candidate-friendly explanations such as: "You are strong in Java, but your Kafka and cloud gaps are blocking this role"
+
+AI should not be the sole source of truth for the learning curriculum itself. The content library must remain admin-owned and reviewable, with AI used to personalise the route through that content. This keeps the system explainable, governable, and safer for trust-sensitive learning decisions.
+
+#### Operational loop
+The full growth loop remains:
+- role fit / job-spec analysis identifies the gap
+- market readiness analytics shows the impact of the gap
+- the candidate's Goals page becomes the active improvement queue
+- the candidate completes verification, assessments, or pathway milestones
+- the system updates readiness and freshness
+- the next plan is regenerated from the updated candidate state
+
+This is the missing product loop: diagnosis → action → proof → outcome. The Goals area is the action layer that turns market insight into a trackable candidate plan.
+
+#### Canonical lifecycle wording (final backlog definition)
+**As a** candidate
+**I want to** review a posted role, compare it to my current profile, understand the gap, and decide whether to accept a growth plan
+**So that** I can improve toward a target role in a structured way without being forced into an active queue before I am ready
+
+**Exact product flow:**
+1. View a posted role or uploaded job spec
+2. Compare the role requirements to my current profile and Living CV
+3. Review the identified gap and the strongest blockers
+4. Decide whether to accept or decline the recommended growth plan
+5. Only when I accept, the system creates an active improvement queue in the Goals page
+6. Complete milestones, verification steps, and assessments
+7. The system updates my Market Readiness and profile strength only from valid, verified progress
+8. The next recommendation is regenerated from my updated state
+
+**Acceptance criteria for the lifecycle:**
+- A role-fit or job-spec analysis is available from both the opportunities page and the standalone job-spec flow.
+- Candidate can review the gap without creating an active queue.
+- Candidate must explicitly accept the growth plan before it becomes the active improvement queue.
+- The Goals page is the single place where the candidate sees what they are currently working on to improve.
+- Completed goals contribute to both Market Readiness points and profile strength only when tied to valid, verified evidence.
+- Unverified work remains visible as a task but contributes 0 until it is validated.
+- The candidate can decline, pause, or revisit the plan without losing the analysis history.
+
+---
+
+### Implementation Epic Map and Recommended Delivery Order
+
+This is the execution-level map for the same system. The stories are connected as a product loop, but they should still be implemented in a sequenced order so the system keeps building from diagnosis to action to proof.
+
+#### Epic 1 — Role-fit diagnosis and gap discovery
+- **US-I12a** — upload + structured job-spec extraction
+- **US-I12b** — candidate profile fit + correction flow
+- **US-I12e** — stand-alone job-spec analysis outside interactions
+- **US-I12f** — placeholder improvement-plan CTA from weak point
+
+Purpose: establish the pipeline that tells the candidate what is missing and why.
+
+#### Epic 2 — Candidate growth pathway and execution loop
+- **US-P4** — activate a target-role career pathway
+- **US-P5** — milestone completion and point rewards
+- **US-P7** — launch to watchers when the pathway is complete
+
+Purpose: turn diagnosis into a concrete work plan and reward progression.
+
+#### Epic 3 — Trust, freshness and verification layer
+- **US-P8** — knowledge freshness assessments
+- **US-P9** — admin-managed pathway and assessment library
+- **US-P10** — skill verification via assessment
+- **US-P14** — real verify action in /living-cv
+
+> Story note: when the team is tracking the governance/content-subsystem slice of this work, it is referenced as **US-P9*** to signal the admin-owned library and quality controls that feed the candidate pathway engine. The underlying story remains the same: build the content layer that keeps pathways and assessments current, governable, and trustworthy.
+
+Purpose: ensure the candidate's signals are current and trusted before they count toward readiness.
+
+#### Epic 4 — Readiness scoring, visibility and momentum
+- **US-P1** — market readiness score + tier engine
+- **US-P2** — score breakdown + next steps
+- **US-P3** — talent persona
+- **US-P6** — recruiter watchlist
+- **US-P11** — peer ranking within tier
+
+Purpose: translate completed growth work into visible market signal and motivation.
+
+#### Recommended sprint plan
+| Sprint | Focus | Story set | Outcome |
+|--------|-------|-----------|---------|
+| 1 | Diagnosis and gap discovery | US-I12a, US-I12b, US-I12e | Candidate can understand the gap and the strongest blockers |
+| 2 | Action layer | US-P4, US-P5 | Candidate can accept a target-role plan and work through it as an active queue |
+| 3 | Trust and verification | US-P8, US-P9, US-P10, US-P14 | Progress counts only when valid, fresh, and verified |
+| 4 | Readiness and visibility | US-P1, US-P2, US-P11 | Candidate sees the score, the next steps, and their standing |
+| 5 | Engagement and network effects | US-P3, US-P6, US-P7 | Candidate can express availability and recruiter's watchlist can respond to progress |
+
+**Implementation sequencing rule:**
+- Diagnosis must come before action.
+- Action must come before score legitimacy.
+- Verification must come before readiness counts.
+- Visibility and recruiter features are layered last because they depend on the candidate already having a trusted improvement loop.
+
+#### Goals page acceptance criteria: active improvement queue
+**As a** candidate
+**I want to** see my currently active improvement goals in one place, with clear next actions and proof status
+**So that** I can understand what I am working on, what matters most, and how my effort contributes to readiness and profile strength
+
+**Acceptance Criteria:**
+- The Goals page is the canonical home for the candidate's current active improvement queue.
+- The page shows only the current active growth plan and its outstanding milestones; older plans remain archived.
+- Each goal includes: title, category, reason it matters, due date or cadence, status, and proof requirement.
+- The candidate can see whether each goal is: not started, in progress, awaiting validation, or complete.
+- Completing a goal feeds both Market Readiness points and profile strength only when the evidence is valid and verified.
+- Unverified progress remains visible but contributes 0 until validation is complete.
+- The candidate can accept or decline the plan from the role-fit flow; accepting creates the active queue, declining does not.
+- The page includes a clear next-step recommendation on which item to complete next based on role gap, skill freshness, and verification status.
+- Candidate can re-order or customise a goal list without leaving the active improvement queue model.
+- The page supports the “diagnosis → action → proof → outcome” loop by pairing each task with evidence and score impact.
+
+**Primary design intent:**
+The Goals page is not a generic to-do list; it is the operational action layer of the candidate growth loop. It exists only after the candidate has reviewed the diagnosis and chosen to accept the plan.
+
+#### Implementation tickets (sprint-ready backlog)
+
+**Sprint 1 — Diagnosis and gap discovery**
+- IT-01: Candidate spec upload + extraction foundation for manual upload and/or pasted text (US-I12a / US-I12e basis)
+- IT-02: Compare candidate profile against role requirements and generate the blocker summary (US-I12b)
+- IT-03: Stand-alone analysis flow from the candidate dashboard / opportunities route with saved history and weak-point ranking (US-I12e)
+- IT-04: Placeholder CTA from weak points to the growth-plan decision point (US-I12f)
+
+**Sprint 2 — Action layer**
+- IT-05: Role selection + target-role pathway generation (US-P4)
+- IT-06: Accept / decline pathway decision and active improvement queue creation (US-P4)
+- IT-07: Goals page active queue: status, ordering, custom goals, and proof requirement tracking (US-P4)
+- IT-08: Milestone completion, point awards, and streak logic (US-P5)
+
+**Sprint 3 — Trust, verification and content library**
+- IT-09: Knowledge freshness assessments and assessment library basics (US-P8)
+- IT-10: Admin-managed career pathway and assessment content library (US-P9)
+- IT-11: Skill verification flow and cooldown logic for unverified skills (US-P10)
+- IT-12: Real verify action in /living-cv wired to assessment flow and score recalculation (US-P14)
+
+**Sprint 4 — Readiness and visibility**
+- IT-13: Market Readiness score engine and category weighting (US-P1)
+- IT-14: Score breakdown, next steps, and points history (US-P2)
+- IT-15: Candidate peer percentile within tier and standing summary (US-P11)
+
+**Sprint 5 — Growth network / engagement**
+- IT-16: Talent persona and availability visibility toggles (US-P3)
+- IT-17: Watchlist flow and progress visibility for recruiters (US-P6)
+- IT-18: Launch-to-watchers reveal and notification flow (US-P7)
+- IT-19: Recruiter job-spec upload and auto-draft form population (US-P13)
+
+#### Backlog-ready candidate role-gap story: target role is above current fit, but the candidate wants to grow into it
+
+**As a** candidate
+**I want to** review a target role spec that I do not currently qualify for and see a guided plan for how to become fit for it
+**So that** I can understand the gap, work toward the missing skills and experience, and track my growth toward that role over time
+
+**Scenario:**
+- A candidate is a junior developer who sees a senior backend role spec.
+- The role-match analysis shows that they are currently below the required skill and experience threshold.
+- The system identifies the main blockers (for example Kafka, distributed systems, cloud readiness, system design depth, leadership evidence) and explains why they are not yet a fit.
+- The candidate can then activate a target-role growth roadmap and follow that roadmap until they become eligible.
+
+**Acceptance Criteria:**
+- Candidate can upload or analyse a job spec outside an interaction thread (see **US-I12e**) and receive a fit verdict tied to their current profile.
+- Candidate can also open the same role-fit modal from `/jobs/opportunities` when they want to check whether a posted role matches their current profile.
+- Exact product flow: **view posted role → compare profile → review gap → accept or decline growth plan → only then active queue starts**
+- The system highlights the strongest blockers and the most valuable next improvements, rather than only showing a generic score.
+- The candidate can convert that gap analysis into a role-specific growth plan by activating a career pathway (see **US-P4**) only after they explicitly accept the recommendation; the pathway is not forced.
+- The pathway is tailored to the target role and candidate's current profile gaps, with personalised steps for skills, certifications, projects and experience milestones.
+- The candidate can choose to keep the analysis as a reference without creating an active improvement queue, and can revisit it later.
+- Candidate can complete milestones in the pathway and earn progression points as they close the gap (see **US-P5**).
+- Completing goals in the active queue contributes to both **Market Readiness points** and **profile strength**; unverified or unvalidated progress does not count toward either.
+- Skills and evidence that are not yet verified do not count toward the candidate's readiness until they are validated (see **US-P8**, **US-P10**, **US-P14**).
+- The candidate can revisit the role fit and see whether their readiness is improving over time as they complete pathway steps and assessments.
+
+**Primary story mapping:**
+- **US-I12e** — diagnose the gap
+- **US-P4** — turn the gap into a role-specific growth roadmap
+- **US-P5** — progress and milestone rewards while closing the gap
+- **US-P8 / US-P10 / US-P14** — knowledge freshness and verification when the candidate needs trusted proof
+
+**Implementation note:**
+This is the canonical candidate growth flow for a role they do not currently qualify for, and it should be treated as the end-to-end user journey behind the pathway engine rather than as a separate disconnected feature.
+
+---
+
 ### Epic: Admin — Market Readiness Tooling
 
 #### US-P9: Admin Manages Career Pathways & Assessments
@@ -477,13 +712,13 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 **As a** candidate  
 **I want to** take a short, system-graded assessment when I add a new skill to my Living CV  
-**So that** the skill is marked as verified, worth 200 pts in my Market Readiness Score instead of 20 pts, and recruiters can trust it is genuine
+**So that** the skill is marked as verified, worth 200 pts in my Market Readiness Score instead of 0 pts, and recruiters can trust it is genuine
 
 **Acceptance Criteria:**
 - When a candidate adds a skill to their Living CV, an optional **"Verify this skill"** prompt is shown immediately after saving
 - The candidate can dismiss the prompt and verify later from the Skills section (each unverified skill shows a **"Take Verification Test"** action)
 - The verification test is a short, skill-specific assessment (5–10 questions, multiple-choice; sourced from the `Assessment` library with `type: SKILL_VERIFICATION`)
-- On passing (`score >= passMark`): the skill's `verificationStatus` is set to `VERIFIED`, `verifiedAt` is recorded, and the Market Readiness Score is recalculated — the skill contributes 200 pts instead of 20 pts
+- On passing (`score >= passMark`): the skill's `verificationStatus` is set to `VERIFIED`, `verifiedAt` is recorded, and the Market Readiness Score is recalculated — the skill contributes 200 pts instead of 0 pts
 - On failing: the skill remains `UNVERIFIED`; the candidate may retake after a configurable cooldown (default: 24 hours)
 - A `SkillVerifiedEvent` is published → triggers a partial Market Readiness Score recalculation (same event-driven hook as `CertificationSavedEvent`)
 - The Skills section of the Living CV displays a **✓ Verified** badge on verified skills; unverified skills show a faint **"Unverified"** label with the "Verify" CTA
@@ -547,24 +782,144 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 ---
 
-## Story Breakdown Summary — Phase 3
+### Epic: Profile and Job-Ad Draft Acceleration
+
+#### US-P12: Candidate Uploads a CV for Profile Drafting and Reuse
+
+**As a** candidate  
+**I want to** upload my CV once and reuse it across profile and application flows  
+**So that** I can set up my profile faster and avoid re-entering the same information repeatedly
+
+**Acceptance Criteria:**
+- Candidate can upload CV files (PDF, DOCX) from the candidate profile area
+- The system extracts a draft profile from the CV (skills, work experience, education, certifications, headline/summary where available) and shows it as editable suggestions before save
+- Candidate must explicitly review and confirm extracted values before they are written to Living CV fields
+- Skills extracted from CV are created in `/living-cv` with `verificationStatus = UNVERIFIED` by default
+- Each unverified skill shown in `/living-cv` includes a **"Verify"** action button (UI action only in this story; no verification logic required here)
+- Unverified skills from CV contribute **0** points to Market Readiness and profile strength until verified
+- Candidate can replace an existing CV upload; latest upload is marked active and previous uploads remain versioned or archived per retention policy
+- Upload flow includes clear handling for unsupported files, oversized files, unreadable files, and extraction failures
+- The CV upload can be reused in downstream candidate flows that need CV context (for example quick apply / recruiter response workflows), without requiring re-upload each time
+
+**Backend changes required:**
+- Candidate CV document model (owner-scoped), with upload metadata, status, and active version marker
+- CV parsing and extraction pipeline (safe parse + validation + redaction + structured extraction)
+- Candidate skill persistence from CV extraction sets `verificationStatus` default to `UNVERIFIED`
+- Candidate-scoped endpoints:
+  - `POST /api/candidates/me/cv`
+  - `GET /api/candidates/me/cv`
+  - `DELETE /api/candidates/me/cv/{id}` (or deactivate/archive)
+  - `GET /api/candidates/me/cv/{id}/draft` (structured editable draft)
+- Ownership and role checks to ensure only the owning candidate can access their CV assets
+
+**Frontend changes required:**
+- Candidate CV upload panel in profile/career area
+- Draft-review UI for extracted fields with accept/edit/skip controls before persistence
+- `/living-cv` skills list shows verification state and a **"Verify"** action button for unverified skills (placeholder action in this story)
+- Replace/remove actions and status states (uploading, parsing, failed, ready)
+
+**Phase:** Phase 2 (proposed)  
+**Dependencies:** US 1.1–1.3 (Living CV), US-P1 (scoring recalculation hooks if accepted values update profile)
+
+**Scope status note:**
+- In US-P12, the `/living-cv` **"Verify"** action is intentionally a UI placeholder only (no execution logic, no test launch, no status mutation).
+
+---
+
+#### US-P13: Recruiter Uploads a Job Spec to Auto-Populate Job Ad Draft
+
+**As a** recruiter  
+**I want to** upload a job spec and get an auto-populated job ad draft form  
+**So that** I can create high-quality job ads faster with less manual data entry
+
+**Acceptance Criteria:**
+- Recruiter can upload a job spec (PDF, DOCX, TXT) on the job ad creation form
+- System returns a draft population of supported job ad fields, including at minimum: role title, seniority, required skills, preferred skills, certifications, minimum years of experience, location/work mode, and compensation range when present
+- Auto-populated values are clearly marked as suggestions and remain fully editable by recruiter before save/publish
+- Recruiter can see extraction confidence or validation hints per populated field (for example missing evidence or low-confidence fields)
+- Job ad is never auto-published; recruiter confirmation is required
+- Upload supports clear failure states for unsupported/oversized/unreadable documents
+
+**Backend changes required:**
+- Recruiter-scoped job-spec upload endpoint for job-ad drafting
+- Structured extraction-to-job-ad mapping service (job-ad schema aligned)
+- Draft response contract containing extracted values + confidence/evidence metadata
+- Audit event for draft generation actions on recruiter job ads
+
+**Frontend changes required:**
+- Upload control on recruiter job-ad create/edit flow
+- Auto-population merge UI with per-field review before commit
+- Inline field-level indicators for extracted vs manual values
+
+**Planning note:**
+- This story aligns with the existing Phase 3 backlog item **US-R7** in `RECRUITMENT_PHASE3_PLAN_MATCH_ENGINE.md`.
+- If approved, this Phase 2 story becomes the execution target and US-R7 should be treated as covered by this implementation to avoid duplicate delivery planning.
+
+**Phase:** Phase 2 (proposed)  
+**Dependencies:** US-R1 (job ad creation), US-I12a (document extraction foundation)
+
+---
+
+#### US-P14: Candidate Executes Verify Action for Unverified Skills in /living-cv
+
+**As a** candidate  
+**I want to** click **"Verify"** on an unverified skill in `/living-cv` and complete the verification flow  
+**So that** the skill can become verified and start contributing to Market Readiness and profile strength
+
+**Acceptance Criteria:**
+- Clicking **"Verify"** on an unverified skill in `/living-cv` opens the skill verification flow (assessment runner integration)
+- The verify action is available only for skills with `verificationStatus = UNVERIFIED`
+- On successful pass (`score >= passMark`), skill status changes to `VERIFIED` and the UI updates immediately
+- On pass, the skills category is rescored and the verified skill contributes points; unverified skills remain 0
+- On fail, the skill remains `UNVERIFIED` and the candidate sees retry guidance according to cooldown policy
+- The verify action is idempotent for already-verified skills (no duplicate verification side effects)
+- Candidate receives clear status feedback for start, in-progress, success, and fail states
+
+**Backend changes required:**
+- Wire `/living-cv` verify action to the existing skill verification path (`SKILL_VERIFICATION` assessments)
+- Ensure pass/fail result handling updates `CandidateSkill.verificationStatus` correctly
+- Publish and handle `SkillVerifiedEvent` to trigger partial Market Readiness recalculation (skills category)
+- Enforce cooldown/retake rules through `CandidateSkillVerificationAttempt`
+
+**Frontend changes required:**
+- Replace US-P12 verify placeholder handler with real action wiring in `/living-cv`
+- Route candidate into `AssessmentRunnerComponent` with skill context
+- Refresh skill chip state and score indicators after completion
+- Show guard state for verified skills (no verify CTA once verified)
+
+**Phase:** Phase 3 (proposed)  
+**Dependencies:** US-P10 (verification model and assessment contracts), US-P12 (placeholder verify UI exists), US-P1 (score recalculation and weighting)
+
+---
+
+## Completion Matrix Tracker
 
 | Story | Focus | Sprint | Dependencies | Estimated Effort | Status |
 |-------|-------|--------|--------------|------------------|--------|
-| **US 1.11** | Trust messaging & onboarding tutorial | 6 | US 1.3a, US 1.2 | 0.5 sprint | |
-| **US 1.5** | Privacy / visibility toggles | 6 | US 1.3, US 1.2, US 1.3a | 1 sprint | |
-| **US-C3** | System Issues Vitality-Style Goal Challenges to Candidates | 7 | US 1.3, US 1.4, US-C2 | 1.5 sprints | ✅ |
-| **US-P1** | Market Readiness Score & Tier engine | 8 | US 1.4, US-C3 | 2 sprints | ✅ |
-| **US-P2** | Candidate score breakdown + next steps | 8 | US-P1 | 1 sprint | ✅ |
-| **US-P3** | Talent Personas (Passive/Warm/Active) | 9 | US 1.5, US 1.11 | 1 sprint | ✅ |
-| **US-P4** | System-Guided Career Pathway activation | 10 | US-P1, US-C3 | 2 sprints | |
-| **US-P5** | career pathway execution points + streak | 10 | US-P4, US-P1 | 0.5 sprint | |
-| **US-P6** | Recruiter Watchlist (stealth handshake) | 11 | US-P4, US 1.3a | 2 sprints | ✅ (scope complete; expiry/check-in deferred) |
-| **US-P7** | Launch to Watchers (watchlist token reveal) | 11 | US-P6, US-P4 | 1 sprint | |
-| **US-P8** | Knowledge Freshness Assessments | 12 | US-P1 | 2 sprints | |
-| **US-P9** | Admin: career pathway & Assessment management | 12 | US-P4, US-P8 | 1 sprint | |
-| **US-P10** | Candidate skill verification via in-platform test | 12 | US-P1, US-P8, US-P9 | 1 sprint | |
-| **US-P11** | Candidate peer percentile ranking within tier | 12 | US-P1, US-P2 | 0.5 sprint | |
+| **US 1.11** | Trust messaging & onboarding tutorial | 6 | US 1.3a, US 1.2 | 0.5 sprint | Planned |
+| **US 1.5** | Privacy / visibility toggles | 6 | US 1.3, US 1.2, US 1.3a | 1 sprint | Planned |
+| **US-C3** | System Issues Vitality-Style Goal Challenges to Candidates | 7 | US 1.3, US 1.4, US-C2 | 1.5 sprints | ✅ Done |
+| **US-P1** | Market Readiness Score & Tier engine | 8 | US 1.4, US-C3 | 2 sprints | ✅ Done |
+| **US-P2** | Candidate score breakdown + next steps | 8 | US-P1 | 1 sprint | ✅ Done |
+| **US-P3** | Talent Personas (Passive/Warm/Active) | 9 | US 1.5, US 1.11 | 1 sprint | ✅ Done |
+| **US-P4** | System-Guided Career Pathway activation | 10 | US-P1, US-C3 | 2 sprints | Planned |
+| **US-P5** | career pathway execution points + streak | 10 | US-P4, US-P1 | 0.5 sprint | Planned |
+| **US-P6** | Recruiter Watchlist (stealth handshake) | 11 | US-P4, US 1.3a | 2 sprints | ✅ Done (scope complete, expiry/check-in deferred) |
+| **US-P7** | Launch to Watchers (watchlist token reveal) | 11 | US-P6, US-P4 | 1 sprint | Planned |
+| **US-P8** | Knowledge Freshness Assessments | 12 | US-P1 | 2 sprints | Planned |
+| **US-P9*** | Admin: career pathway & assessment management (governance / content library) | 12 | US-P4, US-P8 | 1 sprint | Planned |
+| **US-P10** | Candidate skill verification via in-platform test | 12 | US-P1, US-P8, US-P9 | 1 sprint | Planned |
+| **US-P11** | Candidate peer percentile ranking within tier | 12 | US-P1, US-P2 | 0.5 sprint | Planned |
+| **US-P12** | Candidate CV upload for profile drafting and reuse | 13 | US 1.1–1.3, US-P1 | 1 sprint | ✅ UI scope only (Verify is placeholder, no execution logic) |
+| **US-P13** | Recruiter job-spec upload to auto-populate job ad draft form (aligned with US-R7) | 13 | US-R1, US-I12a | 1 sprint | Planned |
+| **US-P14** | Candidate executes /living-cv Verify action with real assessment flow | 14 | US-P10, US-P12, US-P1 | 1 sprint | Planned |
+| **US-I12e** | Stand-alone job-spec analysis outside interactions | Unscheduled | US-I12a, US-I12b, US-P4, US-P5 | 1 sprint | In progress |
+| **US-I12f** | Weak-point improvement CTA from the analysis results | Unscheduled | US-I12e, US-P4 | 0.5 sprint | Planned |
+
+**Tracker note:**
+- “Planned” means backlog-ready and ready for implementation in the next sprint sequence.
+- “In progress” means the design and product flow are approved and the team is implementing the foundation.
+- “Done” reflects the accepted scope completed in the current product plan; any deferred follow-up remains explicitly called out as a separate item.
 
 ---
 

@@ -393,6 +393,8 @@ The existing admin shell (`AdminComponent`) is already wired with a sidebar card
 ## Epic 8 — Market Readiness Engine Administration
 
 > These stories are unlocked when Phase 2 (Market Readiness Engine) is deployed. They give admin operators control over the content and configuration that drives candidate scoring and engagement.
+>
+> **Growth-loop refinement:** these admin stories do not operate as isolated features. Together they form the candidate growth loop: knowledge freshness and skill verification create trusted, current evidence; market-readiness analytics diagnose weak points; the career pathway library turns those gaps into role-based progression; and the candidate-facing launch CTA turns diagnosis into action. This is the complete value chain for candidate development, not a set of unrelated admin tools.
 
 ### US-A21 · Create & Manage Knowledge Freshness Assessments
 **As** an admin  
@@ -417,6 +419,8 @@ The existing admin shell (`AdminComponent`) is already wired with a sidebar card
 
 **Phase dependency:** Phase 2 (US-P8)
 
+**Refinement note:** This story is the content-authoring layer for the growth loop. It must be designed to support both knowledge freshness assessments and skill-verification-backed learning paths, so that the candidate's learning content remains current and tied to verified capability signals.
+
 ---
 
 ### US-A22 · Manage Career Pathway Library
@@ -438,6 +442,8 @@ The existing admin shell (`AdminComponent`) is already wired with a sidebar card
 **Backend:** `GET/POST /api/admin/career-pathways`, `PUT /api/admin/career-pathways/{id}`, `PATCH /api/admin/career-pathways/{id}/status`, `GET /api/admin/career-pathways/{id}/stats`
 
 **Phase dependency:** Phase 2 (US-P4)
+
+**Refinement note:** This is the routing layer of the growth loop: it should use verified skills, knowledge freshness status, and career-path progress to recommend the highest-value next learning moves, not just display static metrics.
 
 ---
 
@@ -468,6 +474,8 @@ The existing admin shell (`AdminComponent`) is already wired with a sidebar card
 - This is used to monitor platform health, recruitment funnel quality, and candidate urgency without conflating persona with user roles or Keycloak permissions.
 
 **Phase dependency:** Phase 2 (US-P1, US-P3, US-P8)
+
+**Refinement note:** This analytics story is the diagnosis layer for the full growth loop. It should explicitly incorporate verified-skill coverage, assessment freshness, and career-path gap analysis so that weak points and suggested learning actions are prioritised by impact, not only by raw score.
 
 ---
 

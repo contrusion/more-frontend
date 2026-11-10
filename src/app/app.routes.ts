@@ -263,8 +263,19 @@ export const routes: Routes = [
         path: 'applications',
         data: { breadcrumb: 'Applications' },
         loadComponent: () => import('./functional-features/recruitment/candidate/jobs/applications/my-applications.component').then(m => m.MyApplicationsComponent)
+      },
+      {
+        path: 'job-spec-fit',
+        data: { breadcrumb: 'Role Fit Assessment' },
+        loadComponent: () => import('./functional-features/recruitment/candidate/jobs/job-spec-fit/job-spec-fit-page.component').then(m => m.JobSpecFitPageComponent)
       }
     ]
+  },
+  {
+    path: 'job-spec-fit',
+    data: { breadcrumb: 'Role Fit Assessment' },
+    redirectTo: 'jobs/job-spec-fit',
+    pathMatch: 'full'
   },
   {
     path: 'search',

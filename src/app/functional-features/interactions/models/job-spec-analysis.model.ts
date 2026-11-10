@@ -51,6 +51,17 @@ export interface JobSpecAnalysis {
   updatedAt: string;
 }
 
+export interface JobSpecScanSummary {
+  id: string;
+  scopeType: string;
+  interactionId: string | null;
+  status: JobSpecAnalysisStatus;
+  failureReason: JobSpecFailureReason | null;
+  superseded: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** How well the candidate's profile covers a spec item. Filled by the profile-fit story (US-I12b). */
 export type JobSpecMatchStatus = 'strong' | 'partial' | 'missing' | 'unknown';
 
@@ -95,4 +106,18 @@ export interface JobSpecFit {
   gaps: JobSpecGap[];
   interviewTips: string[];
   reviewed: boolean;
+}
+
+export interface JobSpecScanFitSnapshot {
+  scanId: string;
+  fit: JobSpecFit;
+  assessedAt: string | null;
+  fromSnapshot: boolean;
+}
+
+export interface JobSpecScanReassessment {
+  scanId: string;
+  previous: JobSpecFit | null;
+  current: JobSpecFit;
+  assessedAt: string;
 }

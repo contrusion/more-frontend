@@ -61,6 +61,98 @@ describe('JobSpecAnalysisService', () => {
     expect(received).toEqual(jasmine.objectContaining({ analysisId: 'analysis-1', reviewed: false }));
   });
 
+  it('uploads and reads a candidate-owned job spec without an interaction id', () => {
+    const file = new File(['Role: Platform Engineer'], 'spec.txt', { type: 'text/plain' });
+    let uploaded: JobSpecAnalysis | undefined;
+
+    service.uploadForCandidate(file).subscribe(value => uploaded = value);
+    const uploadRequest = http.expectOne(`${environment.apiUrl}/api/candidates/me/job-spec`);
+    expect(uploadRequest.request.method).toBe('POST');
+    expect(uploadRequest.request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/i);
+    uploadRequest.flush(analysis, { status: 202, statusText: 'Accepted' });
+    expect(uploaded).toEqual(analysis);
+
+    let readResult: JobSpecAnalysis | null | undefined;
+    service.getCurrentForCandidate().subscribe(value => readResult = value);
+    const readRequest = http.expectOne(`${environment.apiUrl}/api/candidates/me/job-spec`);
+    expect(readRequest.request.method).toBe('GET');
+    readRequest.flush(analysis);
+    expect(readResult).toEqual(analysis);
+
+    let fit: unknown;
+    service.getFitForCandidate().subscribe(value => fit = value);
+    const fitRequest = http.expectOne(`${environment.apiUrl}/api/candidates/me/job-spec/fit`);
+    expect(fitRequest.request.method).toBe('GET');
+    fitRequest.flush({ analysisId: 'analysis-1', matches: {}, gaps: [], interviewTips: [], reviewed: true });
+    expect(fit).toEqual(jasmine.objectContaining({ analysisId: 'analysis-1', reviewed: true }));
+  });
+
+  it('lists candidate scans across interaction and standalone scope', () => {
+    let scans: unknown;
+    service.getScansForCandidate().subscribe(value => scans = value);
+
+    const request = http.expectOne(`${environment.apiUrl}/api/candidates/me/job-spec/scans`);
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      {
+        id: 'scan-2',
+        scopeType: 'CANDIDATE',
+        interactionId: null,
+        status: 'DONE',
+        failureReason: null,
+        superseded: false,
+        createdAt: '2026-11-06T08:15:00',
+        updatedAt: '2026-11-06T08:17:00'
+      },
+      {
+        id: 'scan-1',
+        scopeType: 'INTERACTION',
+        interactionId: 'interaction-1',
+        status: 'FAILED',
+        failureReason: 'EXTRACTION_FAILED',
+        superseded: true,
+        createdAt: '2026-11-05T10:00:00',
+        updatedAt: '2026-11-05T10:01:00'
+      }
+    ]);
+
+    expect(scans).toEqual(jasmine.arrayContaining([
+      jasmine.objectContaining({ id: 'scan-2', scopeType: 'CANDIDATE' }),
+      jasmine.objectContaining({ id: 'scan-1', interactionId: 'interaction-1' })
+    ]));
+  });
+
+  it('reads, reassesses, and deletes a specific candidate scan', () => {
+    let fitSnapshot: unknown;
+    service.getFitForCandidateScan('scan-2').subscribe(value => fitSnapshot = value);
+    const fitRequest = http.expectOne(`${environment.apiUrl}/api/candidates/me/job-spec/scans/scan-2/fit`);
+    expect(fitRequest.request.method).toBe('GET');
+    fitRequest.flush({
+      scanId: 'scan-2',
+      fit: { analysisId: 'scan-2', matches: {}, gaps: [], interviewTips: [], reviewed: false, result: { facts: [] }, verdict: { label: 'Partial', summary: 'Summary', strong: 2, partial: 1, missing: 3, unknown: 0 } },
+      assessedAt: null,
+      fromSnapshot: false
+    });
+    expect(fitSnapshot).toEqual(jasmine.objectContaining({ scanId: 'scan-2', fromSnapshot: false }));
+
+    let reassessment: unknown;
+    service.reassessCandidateScan('scan-2').subscribe(value => reassessment = value);
+    const reassessRequest = http.expectOne(`${environment.apiUrl}/api/candidates/me/job-spec/scans/scan-2/reassess`);
+    expect(reassessRequest.request.method).toBe('POST');
+    reassessRequest.flush({
+      scanId: 'scan-2',
+      previous: null,
+      current: { analysisId: 'scan-2', matches: {}, gaps: [], interviewTips: [], reviewed: false, result: { facts: [] }, verdict: { label: 'Strong', summary: 'Summary', strong: 4, partial: 1, missing: 1, unknown: 0 } },
+      assessedAt: '2026-11-07T18:00:00'
+    });
+    expect(reassessment).toEqual(jasmine.objectContaining({ scanId: 'scan-2', assessedAt: '2026-11-07T18:00:00' }));
+
+    service.deleteCandidateScan('scan-2').subscribe();
+    const deleteRequest = http.expectOne(`${environment.apiUrl}/api/candidates/me/job-spec/scans/scan-2`);
+    expect(deleteRequest.request.method).toBe('DELETE');
+    deleteRequest.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
   it('sends a correction action and value for a fact', () => {
     let received: unknown;
     service.updateFact('interaction-1', 'fact/1', 'EDIT', 'Spring Boot').subscribe(value => received = value);
