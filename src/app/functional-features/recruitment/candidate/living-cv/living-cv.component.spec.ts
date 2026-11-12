@@ -137,11 +137,19 @@ describe('LivingCvComponent', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Weaknesses');
     const summary = fixture.nativeElement.querySelectorAll('.cv-hero__stat-label');
-    expect(Array.from(summary).some((el: Element) => el.textContent?.trim() === 'Weaknesses')).toBeTrue();
+    expect(Array.from(summary).some(el => (el as Element).textContent?.trim() === 'Weaknesses')).toBeTrue();
   });
 
   it('should surface the job-spec fit upload inside the Living CV experience', () => {
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Choose job spec');
+  });
+
+  it('should point profile-strength actions at the active profile route', () => {
+    const actions = component.getRecommendedActions();
+    const biographyAction = actions.find(action => action.text.includes('Add a biography'));
+
+    expect(biographyAction).toBeDefined();
+    expect(biographyAction?.href).toBe('/profile');
   });
 });

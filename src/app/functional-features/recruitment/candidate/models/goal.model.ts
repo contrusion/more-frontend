@@ -156,6 +156,11 @@ export interface MarketReadinessBreakdown {
   nextTierThreshold: number;
   pointsToNextTier: number;
   progressPercentToNextTier: number;
+  roleFitSummary: string;
+  weakPointExplanation: string;
+  roleFitFallbackUsed: boolean;
+  weakPointFallbackUsed: boolean;
+  guidanceFallbackUsed: boolean;
   categories: MarketReadinessCategoryBreakdown[];
   nextSteps: MarketReadinessNextStep[];
   pointsHistory: MarketReadinessEvent[];
@@ -467,5 +472,6 @@ export interface UpdateSkillRequest {
   yearsExperience?: number;
   includeInCv?: boolean;
   lastUsed?: string;
+  isVerified?: boolean;
 }
 

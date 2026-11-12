@@ -301,6 +301,11 @@
               <div class="profile-fit-modal__panel">
                 <h5>Quick action</h5>
                 <div class="profile-fit-modal__actions">
+                  @if (gaps().length > 0) {
+                    <button mat-button type="button" class="modal-secondary-action placeholder-improvement-action" (click)="launchImprovementPlanPlaceholder()">
+                      Launch improvement plan
+                    </button>
+                  }
                   <button mat-flat-button type="button" class="modal-primary-action" (click)="emitAction('confirm'); closeProfileFitModal()">
                     Confirm spec
                   </button>

@@ -18,6 +18,10 @@ export interface AccountProfile {
   talentPersona: string | null;
   availableInMonths: number | null;
   companyWebsite: string | null;
+  preferredLocation?: string | null;
+  workMode?: string | null;
+  salaryMinimum?: number | null;
+  salaryMaximum?: number | null;
   userTypes: string[];
   createdAt: string;
   lastLogin: string | null;
@@ -34,6 +38,10 @@ export interface UpdateAccountProfileRequest {
   talentPersona?: 'PASSIVE_PROSPECT' | 'WARM_LEAD' | 'ACTIVE_JOB_SEEKER' | null;
   availableInMonths?: number | null;
   companyWebsite?: string | null;
+  preferredLocation?: string | null;
+  workMode?: string | null;
+  salaryMinimum?: number | null;
+  salaryMaximum?: number | null;
 }
 
 @Injectable({

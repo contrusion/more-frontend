@@ -92,6 +92,9 @@
             </div>
             <div class="skill-card__actions">
               @if (!item.includeInCv) { <span class="tag tag--muted">Hidden from CV</span> }
+              @if (!item.isVerified) {
+                <button class="btn-primary btn-sm" data-testid="verify-skill-btn" type="button" (click)="verifySkill(item)">Verify</button>
+              }
               <button class="btn-icon" title="Edit" (click)="openEdit(item)">✏️</button>
               <button class="btn-icon btn-icon--danger" title="Remove" (click)="remove(item)">🗑️</button>
             </div>

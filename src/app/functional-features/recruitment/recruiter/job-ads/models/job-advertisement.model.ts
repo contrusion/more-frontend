@@ -143,3 +143,28 @@ export interface JobAdvertisementUpdateRequest {
   skills?: JobSkillRequest[];
   benefitIds?: string[];
 }
+
+export interface JobSpecFact {
+  category: string;
+  value: string;
+  evidenceSnippet?: string | null;
+  grounded?: boolean;
+  id?: string | null;
+  normalizedValue?: string | null;
+  minYears?: number | null;
+}
+
+export interface JobSpecCategory {
+  key: string;
+  label: string;
+  role: string;
+  group?: string | null;
+  requirementLevel?: string | null;
+  matchType?: string | null;
+  sortOrder?: number;
+}
+
+export interface JobSpecAnalysisResult {
+  facts: JobSpecFact[];
+  categories: JobSpecCategory[];
+}

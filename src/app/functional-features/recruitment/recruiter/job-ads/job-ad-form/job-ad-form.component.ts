@@ -308,6 +308,41 @@ import {
   font-size: 0.875rem;
   flex-shrink: 0;
 }
+.form-success {
+  background: rgba(34,197,94,0.12);
+  border-bottom: 1px solid rgba(34,197,94,0.28);
+  color: #bbf7d0;
+  padding: 0.75rem 1.5rem;
+  font-size: 0.875rem;
+  flex-shrink: 0;
+}
+.header-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex: 1;
+}
+.job-spec-upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid rgba(249,115,22,0.4);
+  background: rgba(249,115,22,0.12);
+  color: #fdba74;
+  border-radius: 9999px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.job-spec-upload input {
+  display: none;
+}
+.job-spec-upload:hover {
+  background: rgba(249,115,22,0.2);
+}
 .modal-body {
   flex: 1; overflow-y: auto; padding: 1.5rem;
   display: flex; flex-direction: column; gap: 1.75rem;
@@ -408,6 +443,8 @@ export class JobAdFormComponent implements OnInit, OnChanges {
 
   saving = signal(false);
   error = signal<string | null>(null);
+  uploadStatus = signal<string | null>(null);
+  uploadInProgress = signal(false);
 
   availableSkills = signal<AvailableSkill[]>([]);
   availableBenefits = signal<AvailableBenefit[]>([]);
@@ -509,6 +546,143 @@ export class JobAdFormComponent implements OnInit, OnChanges {
       next: (b) => { this.availableBenefits.set(b); benefitsDone = true; checkDone(); },
       error: () => { benefitsDone = true; checkDone(); },
     });
+  }
+
+  onJobSpecSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    this.error.set(null);
+    this.uploadStatus.set(null);
+    this.uploadInProgress.set(true);
+
+    this.jobAdService.uploadJobSpec(file).subscribe({
+      next: (result) => {
+        this.applyDraftFromJobSpec(result);
+        this.uploadStatus.set('Draft populated from uploaded job spec. Review and edit before saving.');
+        this.uploadInProgress.set(false);
+        input.value = '';
+      },
+      error: (e) => {
+        this.uploadInProgress.set(false);
+        this.error.set(e?.error?.message ?? 'The job spec could not be analyzed. Please try another file.');
+        input.value = '';
+      },
+    });
+  }
+
+  private applyDraftFromJobSpec(result: { facts?: Array<{ category: string; value: string }>; categories?: Array<{ key: string; role: string }> } | null): void {
+    const facts = result?.facts ?? [];
+    if (facts.length === 0) {
+      return;
+    }
+
+    const titleFact = this.findFact(facts, ['TITLE', 'ROLE', 'POSITION', 'JOB_TITLE']);
+    const locationFact = this.findFact(facts, ['LOCATION', 'CITY', 'REGION', 'WORK_LOCATION']);
+    const seniorityFact = this.findFact(facts, ['SENIORITY', 'EXPERIENCE_LEVEL', 'LEVEL']);
+    const jobTypeFact = this.findFact(facts, ['EMPLOYMENT_TYPE', 'JOB_TYPE', 'TYPE']);
+
+    if (titleFact) {
+      this.title = titleFact.value.trim();
+    }
+    if (locationFact) {
+      this.location = locationFact.value.trim();
+    }
+    if (seniorityFact) {
+      const mapped = this.mapExperienceLevel(seniorityFact.value);
+      if (mapped) {
+        this.experienceLevel = mapped;
+      }
+    }
+    if (jobTypeFact) {
+      const mapped = this.mapJobType(jobTypeFact.value);
+      if (mapped) {
+        this.jobType = mapped;
+      }
+    }
+
+    const skillNames = this.collectValues(facts, ['SKILL', 'TECHNICAL_SKILL', 'TOOL', 'FRAMEWORK']);
+    this.selectedSkills = skillNames
+      .map((name) => {
+        const skillMatch = this.availableSkills().find((skill) => skill.name.toLowerCase() === name.toLowerCase());
+        return {
+          skillId: skillMatch?.id ?? '',
+          skillName: name,
+          importanceLevel: skillMatch ? ImportanceLevel.REQUIRED : ImportanceLevel.PREFERRED,
+          yearsRequired: null,
+        };
+      })
+      .filter((skill) => skill.skillName && (skill.skillId || skill.skillName.trim().length > 0));
+
+    const certificateNames = this.collectValues(facts, ['CERTIFICATION', 'LICENSE', 'QUALIFICATION']);
+    this.preferredCertifications = [...new Set(certificateNames.map((value) => value.trim()).filter(Boolean))];
+
+    this.description = this.buildDraftDescription();
+    if (!this.closingDate) {
+      const nextMonth = new Date();
+      nextMonth.setDate(nextMonth.getDate() + 30);
+      this.closingDate = nextMonth.toISOString().split('T')[0];
+    }
+  }
+
+  private findFact(facts: Array<{ category: string; value: string }>, categories: string[]): { category: string; value: string } | null {
+    const normalized = categories.map((value) => value.toUpperCase());
+    for (const fact of facts) {
+      const category = fact.category?.toUpperCase() ?? '';
+      if (normalized.includes(category) || normalized.some((token) => category.includes(token))) {
+        return fact;
+      }
+    }
+    return null;
+  }
+
+  private collectValues(facts: Array<{ category: string; value: string }>, categories: string[]): string[] {
+    const values: string[] = [];
+    const normalized = categories.map((value) => value.toUpperCase());
+    for (const fact of facts) {
+      const category = fact.category?.toUpperCase() ?? '';
+      if (normalized.some((token) => category.includes(token))) {
+        const value = fact.value?.trim();
+        if (value) {
+          values.push(value);
+        }
+      }
+    }
+    return [...new Set(values)];
+  }
+
+  private buildDraftDescription(): string {
+    const title = this.title ? this.title : 'this role';
+    const location = this.location ? ` in ${this.location}` : '';
+    const skills = this.selectedSkills.length > 0 ? ` Required skills include ${this.selectedSkills.slice(0, 5).map((skill) => skill.skillName).join(', ')}.` : '';
+    return `We are looking for ${title}${location}. ${skills} This role is designed for a strong operator who can deliver measurable results and work well across teams.`.trim();
+  }
+
+  private mapExperienceLevel(value: string): ExperienceLevel | null {
+    const normalized = value.toLowerCase();
+    if (normalized.includes('director')) return ExperienceLevel.DIRECTOR;
+    if (normalized.includes('executive')) return ExperienceLevel.EXECUTIVE;
+    if (normalized.includes('manager')) return ExperienceLevel.MANAGER;
+    if (normalized.includes('lead')) return ExperienceLevel.LEAD;
+    if (normalized.includes('senior')) return ExperienceLevel.SENIOR;
+    if (normalized.includes('junior')) return ExperienceLevel.JUNIOR;
+    if (normalized.includes('entry')) return ExperienceLevel.ENTRY_LEVEL;
+    if (normalized.includes('mid')) return ExperienceLevel.MID_LEVEL;
+    return null;
+  }
+
+  private mapJobType(value: string): JobType | null {
+    const normalized = value.toLowerCase();
+    if (normalized.includes('full')) return JobType.FULL_TIME;
+    if (normalized.includes('part')) return JobType.PART_TIME;
+    if (normalized.includes('contract')) return JobType.CONTRACT;
+    if (normalized.includes('intern')) return JobType.INTERNSHIP;
+    if (normalized.includes('freelance')) return JobType.FREELANCE;
+    if (normalized.includes('temporary')) return JobType.TEMPORARY;
+    return null;
   }
 
   // ─── Skills ───────────────────────────────────────────────────────────────

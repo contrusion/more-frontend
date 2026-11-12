@@ -12,12 +12,12 @@ describe('buildCandidateNotes actions', () => {
     expect(actionOf(build({ stage: 'Qualified', signals: [EventType.CV_REQUEST] }), 'CV requested')).toBe('send-cv');
   });
 
-  it('offers calendar and feedback actions depending on the interview date', () => {
+  it('offers reply and feedback actions depending on the interview date', () => {
     const future = build({ stage: 'Interviewing', signals: [EventType.INTERVIEW_SCHEDULED], facts: [facts('2026-10-25')] });
     const past = build({ stage: 'Interviewing', signals: [EventType.INTERVIEW_SCHEDULED], facts: [facts('2026-10-10')] });
     const noDate = build({ stage: 'Interviewing', signals: [EventType.INTERVIEW_SCHEDULED] });
 
-    expect(actionOf(future, 'Interview date')).toBe('add-to-calendar');
+    expect(actionOf(future, 'Interview date')).toBeUndefined();
     expect(actionOf(past, 'Interview date passed')).toBe('request-feedback');
     expect(actionOf(noDate, 'Interview scheduled')).toBe('confirm-interview-date');
   });
@@ -29,7 +29,7 @@ describe('buildCandidateNotes actions', () => {
       facts: [facts(undefined, { dealBreakers: ['On-site only'] })]
     });
 
-    expect(actionOf(notes, 'Assessment pending')).toBe('plan-assessment');
+    expect(actionOf(notes, 'Assessment pending')).toBeUndefined();
     expect(actionOf(notes, 'Interview time rejected')).toBe('suggest-interview-times');
     expect(actionOf(notes, 'Deal breaker stated')).toBe('confirm-deal-breakers');
   });

@@ -577,6 +577,104 @@
   font-size: 0.75rem;
 }
 
+.ai-guidance-panel {
+  border: 1px solid color-mix(in srgb, var(--color-info-border) 70%, var(--color-border-subtle));
+  border-radius: 1rem;
+  padding: 1rem;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--color-surface) 96%, transparent) 0%, color-mix(in srgb, var(--color-info-bg) 36%, transparent) 100%);
+}
+
+.ai-guidance-panel__head {
+  margin-bottom: 0.75rem;
+}
+
+.ai-guidance-panel__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ai-guidance-panel__head h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: clamp(0.98rem, 1.02vw, 1.08rem);
+  font-weight: 600;
+}
+
+.ai-guidance-panel__head p {
+  margin: 0.25rem 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+}
+
+.ai-guidance-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-warning-text);
+  background: color-mix(in srgb, var(--color-warning-bg) 70%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-warning-border) 70%, var(--color-border-subtle));
+}
+
+.ai-guidance-badge--live {
+  color: var(--color-success-text);
+  background: color-mix(in srgb, var(--color-success-bg) 70%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-success-border) 70%, var(--color-border-subtle));
+}
+
+.ai-guidance-panel__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ai-guidance-card {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 0.85rem;
+  padding: 0.85rem;
+  background: color-mix(in srgb, var(--color-surface) 97%, transparent);
+}
+
+.ai-guidance-card h3 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 0.86rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ai-guidance-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ai-guidance-card__source {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: color-mix(in srgb, var(--color-neutral-bg) 72%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-border-subtle) 82%, transparent);
+}
+
+.ai-guidance-card p {
+  margin: 0.4rem 0 0;
+  color: var(--color-text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
 @media (max-width: 900px) {
   .readiness-hero__content {
     flex-direction: column;
@@ -624,6 +722,10 @@
 
   .opportunity-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ai-guidance-panel__grid {
+    grid-template-columns: 1fr;
   }
 }
 

@@ -90,6 +90,7 @@ const getAllSections = (authService: AuthService): NavSection[] => [
         route: '/career-development/market-readiness',
         subchildren: [
           { label: 'Market Readiness', route: '/career-development/market-readiness' },
+          { label: 'Career Pathways', route: '/career-development/pathways' },
           { label: 'Challenges', route: '/career-development/challenges' },
           { label: 'Assessments', route: '/career-development/assessments' },
           { label: 'Goals', route: '/career-development/goals' }

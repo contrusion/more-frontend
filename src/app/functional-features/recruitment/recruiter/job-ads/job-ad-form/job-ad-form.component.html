@@ -2,7 +2,15 @@
 <div class="modal-panel" role="dialog" aria-modal="true">
 
   <div class="modal-header">
-    <h2>{{ editAd ? 'Edit Job Ad' : 'Post a Job Ad' }}</h2>
+    <div class="header-title-wrap">
+      <h2>{{ editAd ? 'Edit Job Ad' : 'Post a Job Ad' }}</h2>
+      @if (!editAd) {
+        <label class="job-spec-upload">
+          <input type="file" accept=".pdf,.doc,.docx,.txt" (change)="onJobSpecSelected($event)" />
+          <span>{{ uploadInProgress() ? 'Analyzing…' : 'Upload job spec' }}</span>
+        </label>
+      }
+    </div>
     <button class="close-btn" (click)="cancel()" aria-label="Close">
       <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none"
            stroke="currentColor" stroke-width="2">
@@ -14,6 +22,10 @@
 
   @if (error()) {
     <div class="form-error">{{ error() }}</div>
+  }
+
+  @if (uploadStatus()) {
+    <div class="form-success">{{ uploadStatus() }}</div>
   }
 
   <div class="modal-body">

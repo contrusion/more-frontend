@@ -63,6 +63,19 @@ import { NavDrawerService } from '../../shared/services/nav-drawer.service';
             </button>
             <button
               class="nav-item nav-subitem"
+              [class.active]="isActive('pathways')"
+              (click)="navigate('pathways')"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 6h18"></path>
+                <path d="M3 12h18"></path>
+                <path d="M3 18h12"></path>
+                <path d="M18 18h3"></path>
+              </svg>
+              <span>Pathways</span>
+            </button>
+            <button
+              class="nav-item nav-subitem"
               [class.active]="isActive('challenges')"
               (click)="navigate('challenges')"
             >
@@ -326,7 +339,7 @@ export class RecruitmentLayoutComponent {
   }
 
   get showGrowthOnly(): boolean {
-    return ['/career-development/market-readiness', '/career-development/challenges', '/career-development/assessments', '/career-development/goals']
+    return ['/career-development/market-readiness', '/career-development/pathways', '/career-development/challenges', '/career-development/assessments', '/career-development/goals']
       .some((path) => this.router.url === path || this.router.url.startsWith(`${path}/`));
   }
 
@@ -358,7 +371,7 @@ export class RecruitmentLayoutComponent {
 
   navigate(path: string): void {
     this.router.navigate([`/career-development/${path}`]);
-    if (['market-readiness', 'challenges', 'assessments', 'goals'].includes(path)) {
+    if (['market-readiness', 'pathways', 'challenges', 'assessments', 'goals'].includes(path)) {
       this.isGrowthExpanded = true;
     }
   }

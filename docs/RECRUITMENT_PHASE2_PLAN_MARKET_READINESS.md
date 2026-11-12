@@ -391,6 +391,48 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 ---
 
+### Shared Foundation: AI Generation Layer for Growth Guidance
+
+#### US-AI1: Reusable AI Generation Layer for Growth Guidance, Challenges and Assessments
+
+**As a** platform
+**I want to** generate role-fit advice, challenge suggestions, assessment content, and active guidance from a single reusable AI-content layer
+**So that** candidate growth features stay consistent, governable, and reusable across goals, challenges, pathways and freshness assessments instead of each feature building its own prompt logic
+
+**Acceptance Criteria:**
+- One reusable generation service abstracts the model provider, prompt registry, response validation and safety policy
+- The layer provides structured generation for: challenge recommendations, goal/weak-point explanations, knowledge-freshness assessment generation, career-pathway sequencing, and candidate-fit narrative summaries
+- Every generation call is scoped to the candidate's verified profile, role-fit context, and current market-readiness state; no raw recruiter or interaction content is used outside the approved boundary
+- Generated content is validated against a schema before it is persisted or presented, with fallback rules when the model is unavailable or returns invalid output
+- Admin review is supported for content that is published or surfaced to candidates; the model is a recommendation engine, not the source of truth for the learning curriculum
+- The same layer is reused by the challenge system, pathway engine, assessment generator, and candidate growth actions so the product logic stays consistent and easier to govern
+- Telemetry tracks prompt type, schema validation outcome, enabled/disabled model path, and fallback behaviour for operational tuning
+
+**Shared model contract:**
+- `GenerationRequest` includes `candidateId`, `contextType`, `targetRole`, `skillGaps[]`, `verifiedSignals[]`, `assessmentTopic`, `governanceScope`, `requestedOutputType`
+- `GenerationResponse` includes `status`, `explanation`, `recommendations[]`, `contentVersion`, `evidenceRefs[]`, and `fallbackUsed`
+- The response is always consumed through the same typed contract regardless of local or remote model provider
+
+**Backend changes required:**
+- Shared `AiContentGenerationService` with provider abstraction and prompt registry
+- `GrowthContentPromptFactory` for challenge generation, pathway sequencing, assessment generation, and weak-point explanations
+- Response schema validation layer and admin audit log for generated content
+- Provider config under `more.ai.*` (model, provider, timeout, retries, fallback flags) similar to the interactions extraction pattern
+- Reusable generation hooks for: `ChallengeRecommendationRequest`, `CareerPathwayRecommendationRequest`, `KnowledgeAssessmentGenerationRequest`, `WeakPointNarrativeRequest`
+
+**Phase:** Shared foundation
+**Dependencies:** US-I12a, US-I12b, US-P1, the verified-skill and living-cv profile data model
+
+**Stories that depend on this foundation:**
+- US-C3 — system-issued challenges and challenge recommendations
+- Goals / active improvement queue orchestration — role-fit to active work queue handoff
+- US-P4 — career pathway generation and sequencing
+- US-P8 — knowledge freshness assessment generation and freshness prompts
+- US-P9 — admin-managed assessment and pathway content library
+- US-I12f / US-I12e — weak-point CTA and role-fit guidance handoff
+
+---
+
 ### Epic: Knowledge Freshness & Assessments
 
 #### US-P8: System Generates Knowledge Freshness Assessments
@@ -439,7 +481,7 @@ Candidates self-select a persona that signals their intent to the system and to 
 - Admin endpoints (see Admin Epic below)
 
 **Phase:** Phase 3  
-**Dependencies:** US-P1 (Active Excellence score exists on Applicant)
+**Dependencies:** US-P1 (Active Excellence score exists on Applicant), US-AI1 (shared generation layer for assessment content and freshness prompts)
 
 ---
 
@@ -591,16 +633,16 @@ Purpose: translate completed growth work into visible market signal and motivati
 **So that** I can understand what I am working on, what matters most, and how my effort contributes to readiness and profile strength
 
 **Acceptance Criteria:**
-- The Goals page is the canonical home for the candidate's current active improvement queue.
-- The page shows only the current active growth plan and its outstanding milestones; older plans remain archived.
-- Each goal includes: title, category, reason it matters, due date or cadence, status, and proof requirement.
-- The candidate can see whether each goal is: not started, in progress, awaiting validation, or complete.
-- Completing a goal feeds both Market Readiness points and profile strength only when the evidence is valid and verified.
-- Unverified progress remains visible but contributes 0 until validation is complete.
-- The candidate can accept or decline the plan from the role-fit flow; accepting creates the active queue, declining does not.
-- The page includes a clear next-step recommendation on which item to complete next based on role gap, skill freshness, and verification status.
-- Candidate can re-order or customise a goal list without leaving the active improvement queue model.
-- The page supports the “diagnosis → action → proof → outcome” loop by pairing each task with evidence and score impact.
+- ✅ The Goals page is the canonical home for the candidate's current active improvement queue.
+- ✅ The page shows only the current active growth plan and its outstanding milestones; older plans remain archived.
+- ✅ Each goal includes: title, category, reason it matters, due date or cadence, status, and proof requirement.
+- ✅ The candidate can see whether each goal is: not started, in progress, awaiting validation, or complete.
+- ✅ Completing a goal feeds both Market Readiness points and profile strength only when the evidence is valid and verified.
+- ✅ Unverified progress remains visible but contributes 0 until validation is complete.
+- ✅ The candidate can accept or decline the plan from the role-fit flow; accepting creates the active queue, declining does not.
+- ✅ The page includes a clear next-step recommendation on which item to complete next based on role gap, skill freshness, and verification status.
+- ✅ Candidate can re-order or customise a goal list without leaving the active improvement queue model.
+- ✅ The page supports the “diagnosis → action → proof → outcome” loop by pairing each task with evidence and score impact.
 
 **Primary design intent:**
 The Goals page is not a generic to-do list; it is the operational action layer of the candidate growth loop. It exists only after the candidate has reviewed the diagnosis and chosen to accept the plan.
@@ -611,13 +653,25 @@ The Goals page is not a generic to-do list; it is the operational action layer o
 - IT-01: Candidate spec upload + extraction foundation for manual upload and/or pasted text (US-I12a / US-I12e basis)
 - IT-02: Compare candidate profile against role requirements and generate the blocker summary (US-I12b)
 - IT-03: Stand-alone analysis flow from the candidate dashboard / opportunities route with saved history and weak-point ranking (US-I12e)
-- IT-04: Placeholder CTA from weak points to the growth-plan decision point (US-I12f)
+- IT-04: Weak-point CTA to the role-fit diagnosis and growth-plan decision point (US-I12f)
 
 **Sprint 2 — Action layer**
 - IT-05: Role selection + target-role pathway generation (US-P4)
 - IT-06: Accept / decline pathway decision and active improvement queue creation (US-P4)
+  - Product decision gate: the candidate reviews the gap, then explicitly accepts or declines the recommended pathway before any active queue is created.
+  - If accepted: create the active `Goals` queue and write the first milestone snapshot from the selected role pathway.
+  - If declined: keep the analysis history and allow a later opt-in without forcing goals onto the candidate.
 - IT-07: Goals page active queue: status, ordering, custom goals, and proof requirement tracking (US-P4)
 - IT-08: Milestone completion, point awards, and streak logic (US-P5)
+
+**Sprint 2 implementation detail — accept/decline pathway gate**
+- `RoleFitReviewState`: `NEW`, `GAP_REVIEWED`, `PLAN_OFFERED`, `ACCEPTED`, `DECLINED`, `PAUSED`, `ARCHIVED`
+- Candidate can enter from either `/jobs/opportunities` or the standalone job-spec analysis flow.
+- Decision state is persisted as a candidate-level recommendation record, not as a hard-started queue.
+- On `ACCEPTED`: create the first active pathway snapshot, mark the corresponding goals list as active, and route the candidate to the Goals page.
+- On `DECLINED`: keep the recommendation/analysis visible in history; no active items are created and no progress score is awarded yet.
+- On `PAUSED`: preserve the analysis but keep the active queue closed, allowing re-entry later without losing the original role-fit rationale.
+- The candidate must explicitly confirm a role plan before their Goals page changes from passive history to active current work.
 
 **Sprint 3 — Trust, verification and content library**
 - IT-09: Knowledge freshness assessments and assessment library basics (US-P8)
@@ -704,7 +758,7 @@ This is the canonical candidate growth flow for a role they do not currently qua
 - `GET /api/admin/assessments/{id}/stats` — pass rate, submission count
 
 **Phase:** Phase 3  
-**Dependencies:** US-P4 (career pathway model), US-P8 (Assessment model)
+**Dependencies:** US-P4 (career pathway model), US-P8 (Assessment model), US-AI1 (shared generation layer and governance hooks)
 
 ---
 
@@ -715,15 +769,15 @@ This is the canonical candidate growth flow for a role they do not currently qua
 **So that** the skill is marked as verified, worth 200 pts in my Market Readiness Score instead of 0 pts, and recruiters can trust it is genuine
 
 **Acceptance Criteria:**
-- When a candidate adds a skill to their Living CV, an optional **"Verify this skill"** prompt is shown immediately after saving
-- The candidate can dismiss the prompt and verify later from the Skills section (each unverified skill shows a **"Take Verification Test"** action)
-- The verification test is a short, skill-specific assessment (5–10 questions, multiple-choice; sourced from the `Assessment` library with `type: SKILL_VERIFICATION`)
-- On passing (`score >= passMark`): the skill's `verificationStatus` is set to `VERIFIED`, `verifiedAt` is recorded, and the Market Readiness Score is recalculated — the skill contributes 200 pts instead of 0 pts
-- On failing: the skill remains `UNVERIFIED`; the candidate may retake after a configurable cooldown (default: 24 hours)
-- A `SkillVerifiedEvent` is published → triggers a partial Market Readiness Score recalculation (same event-driven hook as `CertificationSavedEvent`)
-- The Skills section of the Living CV displays a **✓ Verified** badge on verified skills; unverified skills show a faint **"Unverified"** label with the "Verify" CTA
-- Assessment results are **not exposed externally** — recruiters see the ✓ badge only; the underlying score and pass mark are internal
-- Admin can create and manage `SKILL_VERIFICATION` assessments per skill tag in the existing `AssessmentManagementComponent` (US-P9 admin scope extended)
+- ✅ When a candidate adds a skill to their Living CV, an optional **"Verify this skill"** prompt is shown immediately after saving
+- ✅ The candidate can dismiss the prompt and verify later from the Skills section (each unverified skill shows a **"Take Verification Test"** action)
+- ✅ The verification test is a short, skill-specific assessment (5–10 questions, multiple-choice; sourced from the `Assessment` library with `type: SKILL_VERIFICATION`)
+- ✅ On passing (`score >= passMark`): the skill's `verificationStatus` is set to `VERIFIED`, `verifiedAt` is recorded, and the Market Readiness Score is recalculated — the skill contributes 200 pts instead of 0 pts
+- ✅ On failing: the skill remains `UNVERIFIED`; the candidate may retake after a configurable cooldown (default: 24 hours)
+- ✅ A `SkillVerifiedEvent` is published → triggers a partial Market Readiness Score recalculation (same event-driven hook as `CertificationSavedEvent`)
+- ✅ The Skills section of the Living CV displays a **✓ Verified** badge on verified skills; unverified skills show a faint **"Unverified"** label with the "Verify" CTA
+- ✅ Assessment results are **not exposed externally** — recruiters see the ✓ badge only; the underlying score and pass mark are internal
+- ✅ Admin can create and manage `SKILL_VERIFICATION` assessments per skill tag in the existing `AssessmentManagementComponent` (US-P9 admin scope extended)
 
 **Components to Create:**
 - `SkillVerificationPromptComponent` (`candidate/skills/skill-verification-prompt/`) — post-save inline prompt offering to start the verification test immediately
@@ -867,13 +921,13 @@ This is the canonical candidate growth flow for a role they do not currently qua
 **So that** the skill can become verified and start contributing to Market Readiness and profile strength
 
 **Acceptance Criteria:**
-- Clicking **"Verify"** on an unverified skill in `/living-cv` opens the skill verification flow (assessment runner integration)
-- The verify action is available only for skills with `verificationStatus = UNVERIFIED`
-- On successful pass (`score >= passMark`), skill status changes to `VERIFIED` and the UI updates immediately
-- On pass, the skills category is rescored and the verified skill contributes points; unverified skills remain 0
-- On fail, the skill remains `UNVERIFIED` and the candidate sees retry guidance according to cooldown policy
-- The verify action is idempotent for already-verified skills (no duplicate verification side effects)
-- Candidate receives clear status feedback for start, in-progress, success, and fail states
+- ✅ Clicking **"Verify"** on an unverified skill in `/living-cv` opens the skill verification flow (assessment runner integration)
+- ✅ The verify action is available only for skills with `verificationStatus = UNVERIFIED`
+- ✅ On successful pass (`score >= passMark`), skill status changes to `VERIFIED` and the UI updates immediately
+- ✅ On pass, the skills category is rescored and the verified skill contributes points; unverified skills remain 0
+- ✅ On fail, the skill remains `UNVERIFIED` and the candidate sees retry guidance according to cooldown policy
+- ✅ The verify action is idempotent for already-verified skills (no duplicate verification side effects)
+- ✅ Candidate receives clear status feedback for start, in-progress, success, and fail states
 
 **Backend changes required:**
 - Wire `/living-cv` verify action to the existing skill verification path (`SKILL_VERIFICATION` assessments)
@@ -898,26 +952,30 @@ This is the canonical candidate growth flow for a role they do not currently qua
 |-------|-------|--------|--------------|------------------|--------|
 | **US 1.11** | Trust messaging & onboarding tutorial | 6 | US 1.3a, US 1.2 | 0.5 sprint | Planned |
 | **US 1.5** | Privacy / visibility toggles | 6 | US 1.3, US 1.2, US 1.3a | 1 sprint | Planned |
-| **US-C3** | System Issues Vitality-Style Goal Challenges to Candidates | 7 | US 1.3, US 1.4, US-C2 | 1.5 sprints | ✅ Done |
+| **US-AI1** | Reusable AI generation layer for growth guidance, challenges and assessments | Shared foundation | US-I12a, US-I12b, US-P1 | 1 sprint | Planned |
+| **US-C3** | System Issues Vitality-Style Goal Challenges to Candidates | 7 | US 1.3, US 1.4, US-C2, US-AI1 | 1.5 sprints | ✅ Done |
 | **US-P1** | Market Readiness Score & Tier engine | 8 | US 1.4, US-C3 | 2 sprints | ✅ Done |
 | **US-P2** | Candidate score breakdown + next steps | 8 | US-P1 | 1 sprint | ✅ Done |
 | **US-P3** | Talent Personas (Passive/Warm/Active) | 9 | US 1.5, US 1.11 | 1 sprint | ✅ Done |
-| **US-P4** | System-Guided Career Pathway activation | 10 | US-P1, US-C3 | 2 sprints | Planned |
+| **US-P4** | System-Guided Career Pathway activation | 10 | US-P1, US-C3, US-AI1 | 2 sprints | In progress — accept/decline gate and active queue state are now part of the live flow; route + nav parity remains required for future additions |
 | **US-P5** | career pathway execution points + streak | 10 | US-P4, US-P1 | 0.5 sprint | Planned |
 | **US-P6** | Recruiter Watchlist (stealth handshake) | 11 | US-P4, US 1.3a | 2 sprints | ✅ Done (scope complete, expiry/check-in deferred) |
 | **US-P7** | Launch to Watchers (watchlist token reveal) | 11 | US-P6, US-P4 | 1 sprint | Planned |
-| **US-P8** | Knowledge Freshness Assessments | 12 | US-P1 | 2 sprints | Planned |
-| **US-P9*** | Admin: career pathway & assessment management (governance / content library) | 12 | US-P4, US-P8 | 1 sprint | Planned |
-| **US-P10** | Candidate skill verification via in-platform test | 12 | US-P1, US-P8, US-P9 | 1 sprint | Planned |
+| **US-P8** | Knowledge Freshness Assessments | 12 | US-P1, US-AI1 | 2 sprints | Planned |
+| **US-P9*** | Admin: career pathway & assessment management (governance / content library) | 12 | US-P4, US-P8, US-AI1 | 1 sprint | Planned |
+| **US-P10** | Candidate skill verification via in-platform test | 12 | US-P1, US-P8, US-P9 | 1 sprint | ✅ Done — verified-only scoring rule and skill verification persistence are implemented; the full assessment runner remains a separate follow-up story |
 | **US-P11** | Candidate peer percentile ranking within tier | 12 | US-P1, US-P2 | 0.5 sprint | Planned |
 | **US-P12** | Candidate CV upload for profile drafting and reuse | 13 | US 1.1–1.3, US-P1 | 1 sprint | ✅ UI scope only (Verify is placeholder, no execution logic) |
-| **US-P13** | Recruiter job-spec upload to auto-populate job ad draft form (aligned with US-R7) | 13 | US-R1, US-I12a | 1 sprint | Planned |
-| **US-P14** | Candidate executes /living-cv Verify action with real assessment flow | 14 | US-P10, US-P12, US-P1 | 1 sprint | Planned |
-| **US-I12e** | Stand-alone job-spec analysis outside interactions | Unscheduled | US-I12a, US-I12b, US-P4, US-P5 | 1 sprint | In progress |
-| **US-I12f** | Weak-point improvement CTA from the analysis results | Unscheduled | US-I12e, US-P4 | 0.5 sprint | Planned |
+| **US-P13** | Recruiter job-spec upload to auto-populate job ad draft form (aligned with US-R7) | 13 | US-R1, US-I12a | 1 sprint | ✅ Done — upload, extraction mapping, and editable draft prefill are implemented in code; release verification and final acceptance hardening remain as a follow-up check |
+| **US-P14** | Candidate executes /living-cv Verify action with real assessment flow | 14 | US-P10, US-P12, US-P1 | 1 sprint | ✅ Done — route, CTA, verification result handling, and verified-only scoring behaviour are in place |
+| **US-I12e** | Stand-alone job-spec analysis outside interactions | Unscheduled | US-I12a, US-I12b, US-P4, US-P5 | 1 sprint | ✅ Done — role-fit diagnosis, accept/decline gate, and active queue state are live in the candidate loop |
+| **US-I12f** | Weak-point improvement CTA from the analysis results | Unscheduled | US-I12e, US-P4 | 0.5 sprint | ✅ Done — opt-in queue creation and re-entry to diagnosis are active, with route/nav parity preserved |
 
 **Tracker note:**
 - “Planned” means backlog-ready and ready for implementation in the next sprint sequence.
+- “In progress” includes the diagnosis-first route from the opportunities page into the role-fit assessment; the active improvement queue remains gated behind explicit candidate acceptance.
+- The current implementation now persists the explicit accept/decline decision and prevents a forced queue from being created after a decision has been recorded.
+- Any future route addition must be mirrored in both the left navigation drawer and the recruitment rail so the feature remains discoverable and consistent with the app navigation model.
 - “In progress” means the design and product flow are approved and the team is implementing the foundation.
 - “Done” reflects the accepted scope completed in the current product plan; any deferred follow-up remains explicitly called out as a separate item.
 

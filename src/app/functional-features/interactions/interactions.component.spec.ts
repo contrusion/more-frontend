@@ -7,6 +7,7 @@ import { InteractionsComponent } from './interactions.component';
 import { InteractionService } from './services/interaction.service';
 import { EmailSyncService } from './services/email-sync.service';
 import { JobSpecAnalysisService } from './services/job-spec-analysis.service';
+import { NoteActionClientService } from './services/note-action-client.service';
 import { EventType, InteractionStatus, ChannelType } from './models/interaction.model';
 import { JobSpecAnalysis, JobSpecFit } from './models/job-spec-analysis.model';
 
@@ -15,6 +16,7 @@ describe('InteractionsComponent', () => {
   let interactionService: jasmine.SpyObj<InteractionService>;
   let emailSyncService: jasmine.SpyObj<EmailSyncService>;
   let jobSpecAnalysisService: jasmine.SpyObj<JobSpecAnalysisService>;
+  let noteActionClient: jasmine.SpyObj<NoteActionClientService>;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient()] });
@@ -23,6 +25,7 @@ describe('InteractionsComponent', () => {
     jobSpecAnalysisService = jasmine.createSpyObj('JobSpecAnalysisService', [
       'upload', 'getCurrent', 'pollUntilSettled', 'remove', 'getFit', 'updateFact', 'addFact', 'confirmReview'
     ]);
+    noteActionClient = jasmine.createSpyObj('NoteActionClientService', ['openDraft', 'openMailClient', 'copyText']);
 
     interactionService.getThreads.and.returnValue(of([]));
     interactionService.refreshThreads.and.returnValue(of([]));
@@ -53,8 +56,126 @@ describe('InteractionsComponent', () => {
     jobSpecAnalysisService.updateFact.and.returnValue(of(emptyFit));
     jobSpecAnalysisService.addFact.and.returnValue(of(emptyFit));
     jobSpecAnalysisService.confirmReview.and.returnValue(of({ ...emptyFit, reviewed: true }));
+    noteActionClient.openMailClient.and.returnValue(true);
+    noteActionClient.copyText.and.returnValue(Promise.resolve(true));
 
-    component = new InteractionsComponent(interactionService, emailSyncService, jobSpecAnalysisService);
+    component = new InteractionsComponent(interactionService, emailSyncService, jobSpecAnalysisService, noteActionClient);
+  });
+
+  it('opens a draft modal for supported take-note reply actions', () => {
+    const thread = {
+      id: 'thread-note',
+      participantId: 'recruiter@example.com',
+      participantName: 'Riley Cooper',
+      participantRole: 'RECRUITER' as const,
+      companyName: 'Northstar Labs',
+      jobTitle: 'Senior Engineer',
+      status: InteractionStatus.ACTIVE,
+      lastEventDate: new Date('2026-10-11T12:00:00Z'),
+      lastEventPreview: 'Follow-up requested',
+      unreadCount: 0,
+      createdAt: new Date('2026-10-01T12:00:00Z'),
+      updatedAt: new Date('2026-10-11T12:00:00Z'),
+      events: [],
+      opportunities: [{
+        title: 'Senior Engineer',
+        companyName: 'Northstar Labs',
+        facts: { skills: [], dealBreakers: [] }
+      }]
+    } as any;
+    const note = {
+      title: 'No update yet',
+      detail: 'Send a follow-up.',
+      tone: 'info',
+      horizon: 'current',
+      action: { id: 'send-follow-up', label: 'Send follow-up' }
+    } as any;
+
+    component.onTakeNoteAction(thread, note);
+
+    expect(component.showTakeNoteDraftModal).toBeTrue();
+    expect(component.takeNoteDraftSubject).toContain('Re:');
+    expect(component.takeNoteDraftSubject).toContain('Senior Engineer');
+    expect(component.takeNoteDraft?.recipientEmail).toBe('recruiter@example.com');
+    expect(component.takeNoteDraftBody).toContain('Hi Riley Cooper,');
+    expect(component.takeNoteDraftBody).toContain('Kind regards,');
+  });
+
+  it('keeps unsupported take-note actions as inline guidance', () => {
+    const thread = {
+      id: 'thread-note',
+      participantId: 'recruiter@example.com',
+      participantName: 'Riley Cooper',
+      participantRole: 'RECRUITER' as const,
+      status: InteractionStatus.ACTIVE,
+      lastEventDate: new Date('2026-10-11T12:00:00Z'),
+      lastEventPreview: 'Reminder',
+      unreadCount: 0,
+      createdAt: new Date('2026-10-01T12:00:00Z'),
+      updatedAt: new Date('2026-10-11T12:00:00Z'),
+      events: []
+    } as any;
+    const note = {
+      title: 'Prep required',
+      detail: 'Prepare your answers.',
+      tone: 'warning',
+      horizon: 'ahead',
+      action: { id: 'prepare-screening-answers', label: 'Prep checklist' }
+    } as any;
+
+    component.onTakeNoteAction(thread, note);
+
+    expect(component.showTakeNoteDraftModal).toBeFalse();
+    expect(component.takeNoteDraft).toBeNull();
+    expect(component.takeNoteDraftFeedback).toContain('not available yet');
+  });
+
+  it('formats generated drafts as clean email text with greeting and sign-off', () => {
+    const formatted = component['formatEmailDraftBody']({
+      recipientName: 'Riley Cooper',
+      intro: 'Thank you for the update regarding the role.',
+      paragraphs: ['I remain interested and would like to keep the process moving.'],
+      trailingLine: 'Please let me know if you would like a short CV summary.'
+    });
+
+    expect(formatted).toContain('Hi Riley Cooper,');
+    expect(formatted).toContain('Thank you for the update regarding the role.');
+    expect(formatted).toContain('I remain interested and would like to keep the process moving.');
+    expect(formatted).toContain('Kind regards,');
+    expect(formatted).toContain('[Your name]');
+    expect(formatted).toContain('\n\n');
+  });
+
+  it('copies the drafted note with recipient and subject metadata', async () => {
+    const thread = {
+      id: 'thread-note',
+      participantId: 'recruiter@example.com',
+      participantName: 'Riley Cooper',
+      participantRole: 'RECRUITER' as const,
+      status: InteractionStatus.ACTIVE,
+      lastEventDate: new Date('2026-10-11T12:00:00Z'),
+      lastEventPreview: 'Reminder',
+      unreadCount: 0,
+      createdAt: new Date('2026-10-01T12:00:00Z'),
+      updatedAt: new Date('2026-10-11T12:00:00Z'),
+      events: []
+    } as any;
+    const note = {
+      title: 'Send CV',
+      detail: 'Attach profile.',
+      tone: 'success',
+      horizon: 'current',
+      action: { id: 'send-cv', label: 'Send CV now' }
+    } as any;
+
+    component.onTakeNoteAction(thread, note);
+    component.copyTakeNoteDraft();
+    await Promise.resolve();
+
+    expect(noteActionClient.copyText).toHaveBeenCalled();
+    expect(noteActionClient.copyText.calls.mostRecent().args[0]).toContain('To: recruiter@example.com');
+    expect(noteActionClient.copyText.calls.mostRecent().args[0]).toContain('Subject:');
+    expect(component.takeNoteDraftFeedbackTone).toBe('success');
   });
 
   it('defaults to candidate insights mode', () => {
@@ -638,7 +759,8 @@ describe('InteractionsComponent', () => {
           provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
           { provide: EmailSyncService, useValue: emailSyncService },
-          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService },
+          { provide: NoteActionClientService, useValue: noteActionClient }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);
@@ -679,7 +801,8 @@ describe('InteractionsComponent', () => {
           provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
           { provide: EmailSyncService, useValue: emailSyncService },
-          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService },
+          { provide: NoteActionClientService, useValue: noteActionClient }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);
@@ -688,18 +811,18 @@ describe('InteractionsComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
-    it('renders the themed gradient header in candidate mode without a duplicate panel title', () => {
+    it('renders the themed gradient header in candidate mode with a leads panel title', () => {
       const el = render('candidate');
 
       expect(el.querySelector('.events-header h1')?.textContent).toContain('Recruiter Leads');
-      expect(el.querySelector('.panel-header h2')).toBeNull();
+      expect(el.querySelector('.panel-header h2')?.textContent).toContain('Recruiter Leads');
     });
 
     it('renders the themed gradient header and the panel title in admin mode', () => {
       const el = render('admin');
 
       expect(el.querySelector('.events-header h1')?.textContent).toContain('Interaction Events');
-      expect(el.querySelector('.panel-header h2')?.textContent).toContain('Interactions');
+      expect(el.querySelector('.panel-header h2')?.textContent).toContain('Interaction Events');
     });
 
     it('shows a Discover Leads button in the header that links to the email sync page', () => {
@@ -733,7 +856,8 @@ describe('InteractionsComponent', () => {
           provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
           { provide: EmailSyncService, useValue: emailSyncService },
-          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService },
+          { provide: NoteActionClientService, useValue: noteActionClient }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);
@@ -768,7 +892,8 @@ describe('InteractionsComponent', () => {
           provideHttpClient(),
           { provide: InteractionService, useValue: serviceStub },
           { provide: EmailSyncService, useValue: emailSyncService },
-          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService }
+          { provide: JobSpecAnalysisService, useValue: jobSpecAnalysisService },
+          { provide: NoteActionClientService, useValue: noteActionClient }
         ]
       });
       const fixture = TestBed.createComponent(InteractionsComponent);

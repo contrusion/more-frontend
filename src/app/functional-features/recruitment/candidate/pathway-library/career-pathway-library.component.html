@@ -1,0 +1,82 @@
+<section class="pathway-page">
+  <header class="page-header">
+    <div class="page-header__content">
+      <div>
+        <p class="page-header__eyebrow">Career development</p>
+        <h1>Career Pathways</h1>
+        <p class="page-header__subtitle">
+          Explore role transitions that others have validated and subscribe to the ones that fit your next move.
+        </p>
+      </div>
+      <div class="page-header__meta">
+        <span class="count-pill">{{ templates().length }} templates</span>
+        <span class="count-pill count-pill--muted">{{ subscribedCount() }} subscribed</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="page-body">
+    @if (loading()) {
+      <div class="state-block state-block--loading">
+        <div class="state-block__icon" aria-hidden="true">⏳</div>
+        <h2>Loading pathway library</h2>
+        <p>Checking the latest role transitions and recommendations.</p>
+      </div>
+    } @else if (error()) {
+      <div class="state-block state-block--error">
+        <div class="state-block__icon" aria-hidden="true">⚠️</div>
+        <h2>We hit a problem</h2>
+        <p>{{ error() }}</p>
+        <button type="button" class="action-button" (click)="loadTemplates()">Try again</button>
+      </div>
+    } @else if (templates().length === 0) {
+      <div class="state-block">
+        <div class="state-block__icon" aria-hidden="true">📚</div>
+        <h2>No public pathways yet</h2>
+        <p>Pathway templates will appear here once a reviewed role transition is shared to the library.</p>
+      </div>
+    } @else {
+      <div class="pathway-grid">
+        @for (template of templates(); track template.id) {
+          <article class="pathway-card">
+            <div class="pathway-card__header">
+              <div class="pathway-role">
+                <span class="pathway-role__label">{{ template.currentRole }}</span>
+                <span class="pathway-role__arrow" aria-hidden="true">→</span>
+                <span class="pathway-role__label pathway-role__label--target">{{ template.targetRole }}</span>
+              </div>
+              <span class="status-badge" [class.status-badge--inactive]="!template.isActive">
+                {{ template.isActive ? 'Active' : 'Draft' }}
+              </span>
+            </div>
+
+            <p class="pathway-summary">{{ template.summary }}</p>
+
+            <div class="pathway-meta">
+              <span>Updated {{ formatDate(template.updatedAt) }}</span>
+              @if (template.sourceCandidateId) {
+                <span>Reviewed community signal</span>
+              }
+            </div>
+
+            <div class="pathway-card__actions">
+              <button
+                type="button"
+                class="subscription-button"
+                [class.subscription-button--subscribed]="template.isSubscribed"
+                [disabled]="togglingId() === template.id"
+                (click)="toggleSubscription(template)"
+              >
+                @if (togglingId() === template.id) {
+                  Saving...
+                } @else {
+                  {{ template.isSubscribed ? 'Subscribed' : 'Subscribe' }}
+                }
+              </button>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </div>
+</section>

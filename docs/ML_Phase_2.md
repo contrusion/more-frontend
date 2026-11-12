@@ -95,7 +95,7 @@ The inhouse model should eventually become the primary production model only aft
 | Inhouse model returns strict JSON and confidence scores | US-ML12: Inhouse Model Returns Strict JSON; US-ML15: Inhouse Model Captures Confidence Scores |
 | Inhouse model lives in a separate ML package | US-ML13: Inhouse Model Runs In A Separate ML Package |
 | Training uses approved production labels | US-ML14: Training Uses Approved Production Labels |
-| Shadow-mode comparisons are captured and reviewed | US-ML16: Inhouse Model And Llama Run In Shadow Mode; US-ML17: Disagreement Cases Are Stored In A Review Queue |
+| Shadow-mode comparisons are captured and reviewed | US-ML16: Inhouse Model And Llama Run In Shadow Mode; US-ML17A: Disagreement Cases Are Stored In A Review Queue |
 | Benchmark reports and promotion checks are produced for each release | US-ML18: Benchmark Reports Exist For Each Release; US-ML19: Routing Uses Confidence Thresholds; US-ML20: Clear Promotion Checklist Exists Before Cutover |
 | Cutover, rollback, and retirement rules are defined for Llama | US-ML21: Cutover Criteria Are Defined Before Retirement; US-ML22: Rollback Path Exists Back To Llama; US-ML23: Latency And Error Rate Are Tracked For Both Models; US-ML24: Training Pipeline Is Repeatable; US-ML25: Llama Remains Fallback Until Confidence Is High |
 | Admins can add event labels from the UI without a code change or deployment | US-ML26: New Event Labels Need No Code Change |
@@ -172,7 +172,7 @@ The inhouse model should eventually become the primary production model only aft
 - Shadow results are recorded without affecting production behavior
 - Disagreements are easy to inspect
 
-#### US-ML17: Disagreement Cases Are Stored In A Review Queue
+#### US-ML17A: Disagreement Cases Are Stored In A Review Queue
 
 **As a** developer  
 **I want to** store disagreement cases in a review queue  

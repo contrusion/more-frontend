@@ -9,6 +9,7 @@ import { Observable, Subject, Subscription, takeUntil } from 'rxjs';
 import { InteractionService } from './services/interaction.service';
 import { EmailSyncService } from './services/email-sync.service';
 import { JobSpecAnalysisService } from './services/job-spec-analysis.service';
+import { NoteActionClientService } from './services/note-action-client.service';
 import { JobSpecAnalysis, JobSpecFailureReason, JobSpecFit } from './models/job-spec-analysis.model';
 import { FileUploadHandlerEvent } from 'primeng/fileupload';
 import { FileUploadModule } from 'primeng/fileupload';
@@ -18,7 +19,7 @@ import { EmailThreadTimelineComponent } from './email-thread-timeline/email-thre
 import { InteractionThreadHeaderComponent } from './interaction-thread-header/interaction-thread-header.component';
 import { ActivityTimelineStep, StageTimelineComponent } from './stage-timeline/stage-timeline.component';
 import { ActivityGroup, resolveActivityGroup } from './utils/activity-group.util';
-import { buildCandidateNotes, CandidateNote } from './utils/candidate-notes.util';
+import { buildCandidateNotes, CandidateNote, CandidateNoteActionId } from './utils/candidate-notes.util';
 import { CandidateStage, getThreadSignalSet, isUnsuccessfulDecision, resolveCandidateStage } from './utils/thread-stage.util';
 import { ScrollTopComponent } from '../../shared/components/scroll-top/scroll-top.component';
 
@@ -48,6 +49,14 @@ export interface CandidateFitRow {
   tone: 'success' | 'danger' | 'neutral';
   /** What the recruiter stated for this dimension, when known. */
   detail?: string;
+}
+
+interface CandidateNoteDraft {
+  actionId: CandidateNoteActionId;
+  noteTitle: string;
+  subject: string;
+  body: string;
+  recipientEmail?: string;
 }
 
 type TimelineStageId = 'outreach' | 'screening' | 'interview' | 'offer' | 'unsuccessful' | 'closed';
@@ -81,6 +90,16 @@ export class InteractionsComponent implements OnInit, OnDestroy {
   private readonly timelineDensityStorageKey = 'more.interactions.timelineDensity';
   private readonly activityTimelineLimit = 6;
   private readonly activityTimelineCache = new WeakMap<InteractionThread, { key: string; value: { steps: ActivityTimelineStep[] } }>();
+  private readonly noteReplyActionIds = new Set<CandidateNoteActionId>([
+    'send-cv',
+    'send-follow-up',
+    'suggest-interview-times',
+    'confirm-deal-breakers',
+    'clarify-location',
+    'clarify-compensation',
+    'request-feedback',
+    'confirm-interview-date'
+  ]);
   
   threads: InteractionThread[] = [];
   filteredThreads: InteractionThread[] = [];
@@ -123,6 +142,14 @@ export class InteractionsComponent implements OnInit, OnDestroy {
   showAddCompanyModal: boolean = false;
   selectedThreadForCompany: InteractionThread | null = null;
   newCompanyName: string = '';
+
+  // For take-note actions
+  showTakeNoteDraftModal: boolean = false;
+  takeNoteDraft: CandidateNoteDraft | null = null;
+  takeNoteDraftSubject: string = '';
+  takeNoteDraftBody: string = '';
+  takeNoteDraftFeedback: string | null = null;
+  takeNoteDraftFeedbackTone: 'info' | 'success' | 'danger' = 'info';
   
   // Enums for template
   ChannelType = ChannelType;
@@ -132,7 +159,8 @@ export class InteractionsComponent implements OnInit, OnDestroy {
   constructor(
     private interactionService: InteractionService,
     private emailSyncService: EmailSyncService,
-    private jobSpecAnalysisService: JobSpecAnalysisService
+    private jobSpecAnalysisService: JobSpecAnalysisService,
+    private noteActionClient: NoteActionClientService
   ) {}
 
   ngOnInit(): void {
@@ -188,6 +216,14 @@ export class InteractionsComponent implements OnInit, OnDestroy {
 
   getPageHeaderTitle(): string {
     return this.isCandidateMode() ? 'Recruiter Leads' : 'Interaction Events';
+  }
+
+  getThreadListTitle(): string {
+    return this.isCandidateMode() ? 'Recruiter Leads' : 'Interaction Events';
+  }
+
+  getEmptyThreadListLabel(): string {
+    return this.isCandidateMode() ? 'No leads found' : 'No interaction events found';
   }
 
   getCurrentCenterPanelMode(): 'timeline' | 'candidate-insights' {
@@ -642,6 +678,295 @@ export class InteractionsComponent implements OnInit, OnDestroy {
       now: new Date(),
       unsuccessful: this.isUnsuccessfulDecision(signals)
     });
+  }
+
+  onTakeNoteAction(thread: InteractionThread | null, note: CandidateNote): void {
+    const action = note.action;
+    if (!thread || !action) {
+      return;
+    }
+
+    if (!this.noteReplyActionIds.has(action.id)) {
+      this.showTakeNoteDraftModal = false;
+      this.takeNoteDraft = null;
+      this.takeNoteDraftSubject = '';
+      this.takeNoteDraftBody = '';
+      this.takeNoteDraftFeedbackTone = 'info';
+      this.takeNoteDraftFeedback = `${action.label} guidance is shown in-line. Reply drafting for this action is not available yet.`;
+      return;
+    }
+
+    const draft = this.buildTakeNoteDraft(thread, note.title, action.id);
+    this.takeNoteDraft = draft;
+    this.takeNoteDraftSubject = draft.subject;
+    this.takeNoteDraftBody = draft.body;
+    this.takeNoteDraftFeedback = draft.recipientEmail
+      ? `Review and edit this draft, then open your email app to send it to ${draft.recipientEmail}.`
+      : 'Review and edit this draft, then copy it into your email app (recipient email was not detected).';
+    this.takeNoteDraftFeedbackTone = 'info';
+    this.showTakeNoteDraftModal = true;
+  }
+
+  closeTakeNoteDraftModal(): void {
+    this.showTakeNoteDraftModal = false;
+    this.takeNoteDraft = null;
+    this.takeNoteDraftSubject = '';
+    this.takeNoteDraftBody = '';
+    this.takeNoteDraftFeedback = null;
+    this.takeNoteDraftFeedbackTone = 'info';
+  }
+
+  openTakeNoteDraftInMailClient(): void {
+    if (!this.takeNoteDraft) {
+      return;
+    }
+
+    const opened = this.noteActionClient.openDraft({
+      recipientEmail: this.takeNoteDraft.recipientEmail,
+      subject: this.takeNoteDraftSubject.trim(),
+      body: this.takeNoteDraftBody.trim(),
+      threadSubject: this.resolveThreadSubject(this.takeNoteDraft),
+      senderEmail: undefined,
+      provider: 'mailto'
+    });
+
+    if (!opened) {
+      this.takeNoteDraftFeedbackTone = 'danger';
+      this.takeNoteDraftFeedback = 'Your email app could not be opened from this browser. Copy the draft and send it manually.';
+      return;
+    }
+
+    this.takeNoteDraftFeedbackTone = 'success';
+    this.takeNoteDraftFeedback = this.takeNoteDraft.recipientEmail
+      ? 'Email draft opened in your default mail app to continue this thread. Review the recipient, send from your own mailbox, and keep the reply in context.'
+      : 'Email draft opened in your default mail app. Add the recipient and send from your own mailbox to continue the thread.';
+  }
+
+  copyTakeNoteDraft(): void {
+    if (!this.takeNoteDraft) {
+      return;
+    }
+
+    const recipientLine = this.takeNoteDraft.recipientEmail ? `To: ${this.takeNoteDraft.recipientEmail}\n` : '';
+    const draftText = `${recipientLine}Subject: ${this.takeNoteDraftSubject.trim()}\n\n${this.takeNoteDraftBody.trim()}`;
+
+    this.noteActionClient.copyText(draftText).then(success => {
+      this.takeNoteDraftFeedbackTone = success ? 'success' : 'danger';
+      this.takeNoteDraftFeedback = success
+        ? 'Draft copied. Paste it into your email app and send when ready.'
+        : 'Clipboard access is unavailable. Select and copy the draft text manually.';
+    });
+  }
+
+  private formatEmailDraftBody(options: {
+    recipientName: string;
+    intro: string;
+    paragraphs?: Array<string | undefined>;
+    trailingLine?: string;
+  }): string {
+    const lines = [
+      `Hi ${options.recipientName.trim() || 'there'},`,
+      '',
+      options.intro.trim(),
+      ...((options.paragraphs ?? []).filter((paragraph): paragraph is string => !!paragraph?.trim())),
+      ...(options.trailingLine && options.trailingLine.trim() ? [options.trailingLine.trim()] : []),
+      '',
+      'Kind regards,',
+      '[Your name]'
+    ];
+
+    return lines.join('\n\n');
+  }
+
+  private buildTakeNoteDraft(thread: InteractionThread, noteTitle: string, actionId: CandidateNoteActionId): CandidateNoteDraft {
+    const primaryOpportunity = thread.opportunities?.[0];
+    const roleTitle = primaryOpportunity?.title?.trim() || thread.jobTitle?.trim() || 'the role';
+    const companyName = primaryOpportunity?.companyName?.trim() || thread.companyName?.trim() || 'your team';
+    const candidateName = thread.participantName?.trim() || 'there';
+    const dealBreakerSummary = this.getDealBreakerLabels(thread).slice(0, 3).join('; ');
+    const recipientEmail = this.resolveRecruiterEmail(thread);
+    const threadSubject = this.buildThreadReplySubject(roleTitle, companyName);
+    const threadContext = `This continues our thread about ${threadSubject.replace(/^re:\s*/i, '').trim()}.`;
+
+    const draftDefaults = {
+      subject: threadSubject,
+      body: this.formatEmailDraftBody({
+        recipientName: candidateName,
+        intro: `Thank you for the update regarding ${roleTitle} at ${companyName}.`,
+        paragraphs: [
+          'I am still interested and would like to keep the process moving.',
+          threadContext
+        ]
+      })
+    };
+
+    const draftByAction: Partial<Record<CandidateNoteActionId, { subject: string; body: string }>> = {
+      'send-cv': {
+        subject: `CV for ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: `As requested, I am sharing my latest CV for ${roleTitle} at ${companyName}.`,
+          paragraphs: [
+            'Please let me know if you would also like a short summary of recent project impact.',
+            threadContext
+          ]
+        })
+      },
+      'send-follow-up': {
+        subject: `Follow-up on ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: `Quick follow-up on ${roleTitle} at ${companyName}.`,
+          paragraphs: [
+            'I remain interested and would appreciate an update on the next step and expected timeline.',
+            threadContext
+          ]
+        })
+      },
+      'suggest-interview-times': {
+        subject: `Interview availability for ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: 'Thanks for the interview invite. I can make the following slots (local time):',
+          paragraphs: [
+            '- [Option 1]',
+            '- [Option 2]',
+            '- [Option 3]',
+            'Please share whichever works best for the panel.',
+            threadContext
+          ]
+        })
+      },
+      'confirm-deal-breakers': {
+        subject: `Clarification on role requirements for ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: 'Before we progress, I would like to confirm a few requirements to avoid any mismatch.',
+          paragraphs: [
+            dealBreakerSummary ? `Items I want to validate: ${dealBreakerSummary}.` : 'Please confirm the non-negotiable requirements for this role.',
+            'Thanks in advance for clarifying.',
+            threadContext
+          ]
+        })
+      },
+      'clarify-location': {
+        subject: `Location alignment for ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: `Could you confirm the location expectations for ${roleTitle} at ${companyName}?`,
+          paragraphs: [
+            'I would like to align on remote/hybrid/on-site requirements before the next stage.',
+            threadContext
+          ]
+        })
+      },
+      'clarify-compensation': {
+        subject: `Compensation alignment for ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: `Could you share the expected compensation range for ${roleTitle} at ${companyName}?`,
+          paragraphs: [
+            'I want to make sure we are aligned before investing further time in interviews.',
+            threadContext
+          ]
+        })
+      },
+      'request-feedback': {
+        subject: `Feedback request for ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: `Thank you for the update on ${roleTitle}.`,
+          paragraphs: [
+            'If possible, please share feedback on my profile or interview so I can improve for the next step.',
+            threadContext
+          ]
+        })
+      },
+      'confirm-interview-date': {
+        subject: `Interview date confirmation for ${roleTitle}`,
+        body: this.formatEmailDraftBody({
+          recipientName: candidateName,
+          intro: 'I am writing to confirm the interview date and expected format.',
+          paragraphs: [
+            'Please let me know if there are materials or preparation points you would like me to review in advance.',
+            threadContext
+          ]
+        })
+      }
+    };
+
+    const draft = draftByAction[actionId] ?? draftDefaults;
+
+    return {
+      actionId,
+      noteTitle,
+      subject: this.buildThreadAwareSubject(draft.subject, threadSubject),
+      body: draft.body,
+      recipientEmail
+    };
+  }
+
+  private buildThreadAwareSubject(subject: string, threadSubject: string): string {
+    const trimmed = subject.trim();
+    if (!trimmed) {
+      return `Re: ${threadSubject}`;
+    }
+
+    return /^re:\s*/i.test(trimmed) ? trimmed : `Re: ${trimmed}`;
+  }
+
+  private resolveThreadSubject(draft: Pick<CandidateNoteDraft, 'subject'> | undefined): string | undefined {
+    if (!draft) {
+      return undefined;
+    }
+
+    return draft.subject.replace(/^re:\s*/i, '').trim() || undefined;
+  }
+
+  private resolveInterviewDate(thread: InteractionThread): Date | null {
+    const candidates = thread.opportunities ?? [];
+    for (const opportunity of candidates) {
+      const raw = opportunity.facts?.interviewDate?.trim();
+      if (!raw) {
+        continue;
+      }
+
+      const parsed = new Date(raw);
+      if (!Number.isNaN(parsed.getTime())) {
+        return parsed;
+      }
+    }
+
+    return null;
+  }
+
+  private buildThreadReplySubject(roleTitle: string, companyName: string): string {
+    const roleText = roleTitle.trim() || 'the role';
+    const companyText = companyName.trim() || 'the company';
+    return `Re: ${roleText} at ${companyText}`;
+  }
+
+  private resolveRecruiterEmail(thread: InteractionThread): string | undefined {
+    if (this.looksLikeEmail(thread.participantId)) {
+      return thread.participantId;
+    }
+
+    for (const event of [...thread.events].reverse()) {
+      const metadataEmail = typeof event.metadata?.['senderEmail'] === 'string' ? event.metadata?.['senderEmail'] : undefined;
+      if (metadataEmail && this.looksLikeEmail(metadataEmail)) {
+        return metadataEmail;
+      }
+    }
+
+    return undefined;
+  }
+
+  private looksLikeEmail(value: string | undefined): boolean {
+    if (!value) {
+      return false;
+    }
+
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
   }
 
   getCandidateRiskItems(thread: InteractionThread | null): CandidateRiskItem[] {

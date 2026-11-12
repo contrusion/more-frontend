@@ -154,6 +154,38 @@
           </section>
         }
 
+        <section class="ai-guidance-panel" aria-label="AI-generated readiness guidance">
+          <header class="ai-guidance-panel__head">
+            <div class="ai-guidance-panel__title-row">
+              <h2>Guidance Snapshot</h2>
+              @if (data.guidanceFallbackUsed) {
+                <span class="ai-guidance-badge" aria-label="Fallback guidance in use">Fallback guidance</span>
+              } @else {
+                <span class="ai-guidance-badge ai-guidance-badge--live" aria-label="Generated guidance in use">Generated guidance</span>
+              }
+            </div>
+            <p>Generated from your current readiness profile and category signals.</p>
+          </header>
+
+          <div class="ai-guidance-panel__grid">
+            <article class="ai-guidance-card">
+              <div class="ai-guidance-card__head">
+                <h3>Role-fit summary</h3>
+                <span class="ai-guidance-card__source">{{ data.roleFitFallbackUsed ? 'Fallback' : 'Generated' }}</span>
+              </div>
+              <p>{{ data.roleFitSummary }}</p>
+            </article>
+
+            <article class="ai-guidance-card">
+              <div class="ai-guidance-card__head">
+                <h3>Weak-point focus</h3>
+                <span class="ai-guidance-card__source">{{ data.weakPointFallbackUsed ? 'Fallback' : 'Generated' }}</span>
+              </div>
+              <p>{{ data.weakPointExplanation }}</p>
+            </article>
+          </div>
+        </section>
+
         <div class="grid-layout">
           <app-score-breakdown [categories]="data.categories" />
           <app-next-steps-recommendation [nextSteps]="data.nextSteps" />

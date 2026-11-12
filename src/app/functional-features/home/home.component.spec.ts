@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { HomeComponent } from './home.component';
 import { AuthService } from '../../none-functional-features/authentication-and-authorization/services/auth.service';
 import { MarketReadinessService } from '../recruitment/candidate/services/market-readiness.service';
 import { InteractionService } from '../interactions/services/interaction.service';
 import { InteractionStatus, InteractionThread } from '../interactions/models/interaction.model';
-import { of } from 'rxjs';
+import { CandidateChallengeService } from '../recruitment/candidate/challenges/candidate-challenge.service';
+import { of, throwError } from 'rxjs';
 
 describe('Home', () => {
   let component: HomeComponent;
@@ -14,6 +15,7 @@ describe('Home', () => {
   let mockRouter: jasmine.SpyObj<Router>;
   let mockMarketReadinessService: jasmine.SpyObj<MarketReadinessService>;
   let mockInteractionService: jasmine.SpyObj<InteractionService>;
+  let mockChallengeService: jasmine.SpyObj<CandidateChallengeService>;
 
   const thread = (id: string, status: InteractionStatus, participantId = id): InteractionThread => ({
     id,
@@ -43,14 +45,43 @@ describe('Home', () => {
       })
     });
 
-    mockRouter = jasmine.createSpyObj('Router', ['navigate']);
+    mockRouter = jasmine.createSpyObj('Router', ['navigate', 'createUrlTree', 'serializeUrl']);
+    mockRouter.createUrlTree.and.returnValue({} as any);
+    mockRouter.serializeUrl.and.returnValue('/mock-route');
+    (mockRouter as any).events = of({});
+    (mockRouter as any).navigated = true;
     mockAuthService.getUserPersona.and.returnValue('WARM_LEAD');
     mockMarketReadinessService = jasmine.createSpyObj('MarketReadinessService', ['getMyMarketReadiness']);
     mockInteractionService = jasmine.createSpyObj('InteractionService', ['getThreads']);
+    mockChallengeService = jasmine.createSpyObj('CandidateChallengeService', ['getAvailableChallenges']);
     mockInteractionService.getThreads.and.returnValue(of([
       thread('1', InteractionStatus.NEW, 'recruiter-a'),
       thread('2', InteractionStatus.ACTIVE, 'recruiter-b'),
       thread('3', InteractionStatus.CLOSED, 'recruiter-a')
+    ]));
+    mockChallengeService.getAvailableChallenges.and.returnValue(of([
+      {
+        id: 'challenge-1',
+        title: 'Ship a portfolio case study',
+        description: null,
+        category: 'ACTIVITY',
+        durationDays: 30,
+        trackingType: 'AUTO',
+        completionCriteria: null,
+        rewardPoints: 120,
+        allStarPoints: 60,
+        milestoneSteps: [],
+        enrolmentId: null,
+        enrolmentStatus: null,
+        progressSnapshot: null,
+        enrolledAt: null,
+        completedAt: null,
+        pointsAwarded: 0,
+        proofUrl: null,
+        proofTitle: null,
+        proofType: null,
+        proofVerificationStatus: null
+      }
     ]));
     mockMarketReadinessService.getMyMarketReadiness.and.returnValue(of({
       totalScore: 85,
@@ -59,6 +90,11 @@ describe('Home', () => {
       nextTierThreshold: 100,
       pointsToNextTier: 15,
       progressPercentToNextTier: 85,
+      roleFitSummary: 'Strong alignment with your target role.',
+      weakPointExplanation: 'Strengthen interview examples for system design.',
+      roleFitFallbackUsed: false,
+      weakPointFallbackUsed: false,
+      guidanceFallbackUsed: false,
       categories: [],
       nextSteps: [],
       pointsHistory: []
@@ -69,8 +105,17 @@ describe('Home', () => {
       providers: [
         { provide: AuthService, useValue: mockAuthService },
         { provide: Router, useValue: mockRouter },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({}), queryParamMap: convertToParamMap({}) },
+            paramMap: of(convertToParamMap({})),
+            queryParamMap: of(convertToParamMap({}))
+          }
+        },
         { provide: MarketReadinessService, useValue: mockMarketReadinessService },
-        { provide: InteractionService, useValue: mockInteractionService }
+        { provide: InteractionService, useValue: mockInteractionService },
+        { provide: CandidateChallengeService, useValue: mockChallengeService }
       ]
     }).compileComponents();
 
@@ -223,6 +268,19 @@ describe('Home', () => {
     expect(marketReadinessCard?.textContent).toContain('Current tier: GOLD');
   });
 
+  it('should surface the best available challenge as a nudge for applicants close to the next tier', () => {
+    mockAuthService.getUserRoles.and.returnValue(['APPLICANT']);
+    mockAuthService.hasRole.and.callFake((role: string) => role === 'APPLICANT');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const nudge = compiled.querySelector('app-challenge-nudge');
+
+    expect(nudge).not.toBeNull();
+    expect(compiled.textContent).toContain('Ship a portfolio case study');
+    expect(compiled.textContent).toContain('View Challenges');
+  });
+
   it('should show the selected talent persona in the user metadata', () => {
     mockAuthService.getUserRoles.and.returnValue(['APPLICANT']);
     mockAuthService.hasRole.and.callFake((role: string) => role === 'APPLICANT');
@@ -232,5 +290,45 @@ describe('Home', () => {
     const metaText = compiled.querySelector('.user-meta')?.textContent ?? '';
 
     expect(metaText).toContain('Warm Lead');
+  });
+
+  it('should render a candidate welcome summary with progress and next step for applicants', () => {
+    mockAuthService.getUserRoles.and.returnValue(['APPLICANT']);
+    mockAuthService.hasRole.and.callFake((role: string) => role === 'APPLICANT');
+
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const summary = compiled.querySelector('.career-state-summary');
+
+    expect(summary).not.toBeNull();
+    expect(summary?.textContent).toContain('GOLD readiness');
+    expect(summary?.textContent).toContain('Readiness score');
+    expect(summary?.textContent).toContain('85');
+    expect(summary?.textContent).toContain('Next step:');
+  });
+
+  it('should not render the candidate welcome summary for non-applicant roles', () => {
+    mockAuthService.getUserRoles.and.returnValue(['MO_ADMIN']);
+    mockAuthService.hasRole.and.callFake((role: string) => role === 'MO_ADMIN');
+
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.career-state-summary')).toBeNull();
+  });
+
+  it('should show a non-blocking error state when candidate summary signals fail', () => {
+    mockAuthService.getUserRoles.and.returnValue(['APPLICANT']);
+    mockAuthService.hasRole.and.callFake((role: string) => role === 'APPLICANT');
+    mockMarketReadinessService.getMyMarketReadiness.and.returnValue(throwError(() => new Error('failed')));
+    mockInteractionService.getThreads.and.returnValue(throwError(() => new Error('failed')));
+
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const summaryText = compiled.querySelector('.career-state-summary')?.textContent ?? '';
+    expect(summaryText).toContain('Career snapshot is temporarily unavailable');
+    expect(summaryText).toContain('Your page is ready. Refresh to retry the summary in the background.');
   });
 });

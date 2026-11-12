@@ -9,6 +9,7 @@ import {
   JobAdvertisementCreateRequest,
   JobAdvertisementUpdateRequest,
   JobApplicantListItem,
+  JobSpecAnalysisResult,
 } from '../models/job-advertisement.model';
 
 @Injectable({ providedIn: 'root' })
@@ -41,6 +42,12 @@ export class JobAdService {
 
   create(dto: JobAdvertisementCreateRequest): Observable<JobAdvertisement> {
     return this.http.post<JobAdvertisement>(`${this.base}`, dto);
+  }
+
+  uploadJobSpec(file: File): Observable<JobSpecAnalysisResult> {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    return this.http.post<JobSpecAnalysisResult>(`${this.base}/job-spec/upload`, formData);
   }
 
   update(id: string, dto: JobAdvertisementUpdateRequest): Observable<JobAdvertisement> {

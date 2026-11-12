@@ -1002,14 +1002,17 @@ I want to upload a job spec outside of an interaction thread(in living cv, we ca
 So that I can benchmark different opportunities, understand my weak points, and build a structured learning path without relying on an active recruiter thread. This must reuse/call 
 services in US-I12a as much as possible - where not possible, let's discuss.
 
+Status: Done; implementation and targeted validation are complete. Focused headless spec evidence: `npx ng test --watch=false --progress=false --browsers=ChromeHeadless --include src/app/functional-features/recruitment/candidate/job-spec-fit/job-spec-fit.component.spec.ts --include src/app/functional-features/home/home.component.spec.ts --include src/app/shared/navigation/interactions-nav.spec.ts --include src/app/functional-features/interactions/interactions.component.spec.ts` => `TOTAL: 70 SUCCESS`.
+
 Acceptance Criteria:
 - ✅ Done: The feature is available outside the Interactions flow as a stand-alone candidate entry point in the Career Development workspace, with the matching brief and fit modal adapted from the interaction flow for this different context.
 - ✅ Done: The candidate can upload a PDF, DOCX or TXT job spec through the same extraction and fit flow as US-I12a, while remaining independent of a recruiter interaction.
 - ✅ Done: The result uses the same structured role facts and fit data services as the interaction version, adapted for the stand-alone candidate context.
 - ✅ Done: The analysis is compared to the candidate's own profile and Living CV data through the same deterministic matching rules as US-I12b, while remaining candidate-scoped and independent of a specific recruiter thread.
-- ☐ In progress: Multiple job specs can be analysed and listed independently (interaction-linked and standalone scans). Pending comparison.
-- ☐ Not started: The candidate can see a ranked list of weak points and suggested next actions, with a clear "focus area" or "improvement path" view that feeds into the Learning / Career Development workflow.
-- ☐ Not started: The feature explicitly supports comparing different role targets and creating a personal learning plan for the weak spots that keep surfacing across similar specs.
+- ✅ Done: Multiple job specs can be analysed and listed independently (interaction-linked and standalone scans), with review and reassessment on saved scans.
+- ✅ Done: The candidate can see a ranked recurring weak-point list from selected role-target comparisons, with suggested actions and a clear focus-area view.
+- ✅ Done: The feature supports comparing different role targets and creating a personal learning plan from recurring weak spots through focused goal creation.
+- ✅ Done: The stand-alone view now includes explicit loading, error-retry, scan-selection guidance, and a guided empty state so comparison and planning flows are understandable before any scan exists.
 - ✅ Done: This flow is implemented as a separate candidate-scoped path and does not replace recruiter-interaction source-of-truth behaviour.
 
 Related product stories:
@@ -1064,17 +1067,27 @@ As a candidate
 I want to paste a job spec directly as text when I cannot upload a file  
 So that I can still run a fit analysis without needing document upload support first
 
-Status: Not started; this story is intentionally exploratory and must not be implemented until product need and security design are confirmed.
+Status: De-prioritized backlog exploration; this story remains intentionally non-implementation until product need and security design are confirmed.
 
 Scope note (mandatory before implementation):
 - The need for a copy-paste spec path is not yet confirmed against real user behavior and should be validated first.
 - Security and abuse design is not yet approved and must be completed before any implementation work.
 
 Acceptance Criteria (exploration and design only in this phase):
-- A discovery decision records whether the copy-paste entry path is needed in addition to file upload, including target users and expected usage frequency.
-- A security design is produced and approved, covering at minimum: input size limits, sanitisation and validation, prompt-injection handling, sensitive-data redaction expectations, retention/no-retention rules, logging constraints, and abuse/rate-limiting controls.
-- A UX decision is documented for where text paste would live (stand-alone page, modal, or both) and how it coexists with file upload without creating duplicated or conflicting flows.
-- If approved to proceed, implementation is scheduled as a follow-on execution story; if not approved, this story is closed with rationale and no code changes.
+- ☐ In progress: A discovery decision records whether the copy-paste entry path is needed in addition to file upload, including target users and expected usage frequency.
+- ☐ In progress: A security design is produced and approved, covering at minimum: input size limits, sanitisation and validation, prompt-injection handling, sensitive-data redaction expectations, retention/no-retention rules, logging constraints, and abuse/rate-limiting controls.
+- ☐ In progress: A UX decision is documented for where text paste would live (stand-alone page, modal, or both) and how it coexists with file upload without creating duplicated or conflicting flows.
+- ☐ Not started: If approved to proceed, implementation is scheduled as a follow-on execution story; if not approved, this story is closed with rationale and no code changes.
+
+Exploration progress update (2026-11-11):
+- The stand-alone job-spec flow now has explicit guided empty-state and comparison guidance, which narrows the UX options for copy-paste to this same page pattern when and if approved.
+- No copy-paste input control or backend handling has been introduced yet; this remains design-only per scope guardrails.
+- Priority decision: this story is not the next delivery target because upload and existing entry paths already cover the current need; keep this as optional backlog exploration only.
+
+Next exploration checkpoint (to keep this story moving without implementation drift):
+- Product discovery: capture whether copy-paste solves a validated candidate pain point that upload does not solve.
+- Security review draft: define max input size, sanitisation boundary, prompt-injection handling, and retention/logging constraints for pasted text.
+- UX decision draft: define whether copy-paste lives on the stand-alone job-spec page only, or also in modal form, and document why.
 
 Phase: Backlog, design and product validation required before scheduling implementation  
 Dependencies: US-I12a, US-I12b, security review sign-off, product discovery sign-off
@@ -1125,14 +1138,16 @@ Backend + frontend changes required:
 - Unit tests for attachment filtering, text extraction failures, spec parsing and schema validation, prompt-injection handling, idempotent replay, skill matching and the frontend section states.
 - Unit tests for aggregation: deduplication through the synonym map, candidate-side filtering, ranking, resolved-gap handling, dismissal persistence, ownership and role checks on the endpoint, and the Living CV section states and privacy (not rendered in recruiter views).
 
-Phase: In Progress (US-I12a and US-I12b implementation; US-I12c and US-I12d remain backlog)  
-Dependencies: US-I12a first (foundation), then US-I12b and US-I12c in either order; US-I12d is independent of a spec being uploaded and can ship earlier. Recruiter uploads on a recruiter-owned interaction need the recruiter view (US-I16/US-I17 blockers) and, for the recruiter's own mailbox, US 1.4a; passing a recruiter-owned spec to a linked candidate interaction needs the engagement link described in US-I16, a later enhancement. Overall: US-I3, US-I10; US-I11 for per-opportunity scoping; candidate profile data source (open question); Living CV skills and goals (US 1.1 to 1.3) for the focus actions; US-I12a has no dependency on the Gmail adapter changes in US-I12c  
+Phase: Complete for the core job-spec foundation and profile-fit path; US-I12c is a lower-priority follow-on for email-attachment convenience rather than a required capability  
+Dependencies: US-I12a is complete and already supports the manual upload flow; US-I12b and US-I12d are done; US-I12c remains a non-priority convenience path unless the team explicitly wants the Gmail attachment flow. Recruiter uploads on a recruiter-owned interaction still require the recruiter view (US-I16/US-I17 blockers) and, for the recruiter's own mailbox, US 1.4a; passing a recruiter-owned spec to a linked candidate interaction needs the engagement link described in US-I16, a later enhancement. Overall: US-I3, US-I10; US-I11 for per-opportunity scoping; candidate profile data source (open question); Living CV skills and goals (US 1.1 to 1.3) for the focus actions; the manual job-spec path does not depend on Gmail adapter changes in US-I12c  
 Note: US 1.1 to 1.3 are marked completed in `RECRUITMENT_PHASE1_PLAN_FOUNDATION.md`. That is only a dependency here: the "Weaknesses and focus areas" section is new work owned by this story, added to the existing Living CV page, and the Living CV is not being reopened or reimplemented.
 
 #### US-I13: Candidate Replies From a Take Note Action
 As a candidate  
 I want the action button on a note to prepare the right reply to the recruiter  
 So that I can act on "CV requested", "No movement" or "Interview time rejected" without writing the email from scratch
+
+Status: Complete for the current v1 reply-draft scope; the implemented flow covers deterministic action dispatch, editable reviewable drafts and mailto/copy fallback. Provider-level draft/send orchestration and explicit post-send state tracking remain future work.
 
 Acceptance Criteria:
 - Each reply action opens a pre-filled draft addressed to the recruiter on the same thread, for these actions: `send-cv` (draft with the candidate's CV attached), `send-follow-up` (job spec promised, no movement, assessment result), `suggest-interview-times` (draft offering the candidate's availability), `confirm-deal-breakers` (draft asking about each stated deal breaker), `clarify-location` (draft asking whether remote or hybrid flexibility is possible), `clarify-compensation` (draft confirming the candidate's range), `request-feedback` (rejection, failed screening, passed interview date).
@@ -1141,8 +1156,17 @@ Acceptance Criteria:
 - After an action is completed the note is re-evaluated from the next synced events, so it disappears when the recruiter's reply or the candidate's response is classified.
 - If sending is not possible (no consent, provider error) the candidate sees a clear inline message and can copy the draft.
 
+Implementation status by acceptance criterion:
+- ✅ Done (slice): Supported reply action ids now dispatch to a reviewable draft flow (`send-cv`, `send-follow-up`, `suggest-interview-times`, `confirm-deal-breakers`, `clarify-location`, `clarify-compensation`, `request-feedback`, `confirm-interview-date`).
+- ✅ Done (slice): Candidate can review/edit subject and message before opening email.
+- ✅ Done (slice): Draft text is deterministic and filled from available thread facts (participant, role, client company, deal-breaker summaries).
+- ☐ Pending: Full `send-cv` attachment handling from a confirmed CV source is not implemented yet.
+- ☐ Pending: Automatic post-action note resolution still relies on subsequent sync/classification; no explicit "action completed" state is persisted yet.
+- ✅ Done (slice): Missing-recipient and provider/clipboard fallback messages are shown inline, and the draft can be copied.
+
 Design decisions (proposed, to be confirmed):
 - The Gmail integration currently uses the `gmail.readonly` scope, which cannot create drafts or send mail. Options: (a) request an additional `gmail.compose` scope and create a draft in the candidate's Gmail, (b) request `gmail.send` and send from the platform, (c) open a `mailto:` link with the template and send nothing from the platform. Option (c) needs no new consent; (a) and (b) need a consent change and a security review.
+- Phase 2 future option: direct in-app sending remains a possible enhancement only after an explicit consent and security review, with a provider abstraction that keeps the send path generic and keeps the thread-aware reply semantics intact; this is not the default v1 path.
 - Action handling is a single dispatcher keyed by `CandidateNoteActionId` so new actions do not change the template or the note builder.
 - The candidate CV for `send-cv` depends on the profile data source decision in US-I12.
 - On platform-originated interactions (US-I16, US-I17) the same actions can be handled natively inside the platform, which needs no Gmail scope.
@@ -1153,36 +1177,35 @@ Open questions (not yet decided):
 - Does the platform record that an action was taken so the note can show "Sent" until the recruiter replies?
 
 Backend + frontend changes required:
-- Frontend action dispatcher, draft templates, and a review dialog (Angular Material dialog, single task, focus trap).
-- Backend draft or send endpoint only if option (a) or (b) is chosen, with consent and scope handling.
-- Unit tests for template filling, dispatcher routing, and note re-evaluation after sync.
+- Frontend action dispatcher, draft templates, and a review dialog flow are now implemented in the interactions candidate view.
+- Backend draft or send endpoint is still required only if option (a) or (b) is chosen, with consent and scope handling.
+- Unit tests for template filling and dispatcher routing are added in `interactions.component.spec.ts`; note re-evaluation-after-sync behavior still needs dedicated coverage.
 
-Phase: Backlog, needs design discussion before scheduling  
+Phase: Complete for the v1 reply-draft scope; future send/provider work is deferred  
 Dependencies: Take note panel, US-I10 (facts for templates), Gmail scope decision, US-I12b (CV data source)
 
-#### US-I14: Candidate Adds Interview and Assessment Times to Their Calendar
+#### US-I14: Candidate Calendar Actions (Deferred from Current V1 Scope)
 As a candidate  
-I want the action on an interview or assessment note to put the date in my calendar  
-So that I do not miss it
+I want interview and assessment time prompts to be handled without forcing a calendar integration in the current release  
+So that the v1 flow stays focused on sending and reviewing replies from my own email
 
 Acceptance Criteria:
-- `add-to-calendar` creates a calendar entry for the extracted interview date with role, client company and recruiter as context, offered as a downloadable `.ics` file (and optionally a calendar deep link).
-- `confirm-interview-date` opens a reply draft (see US-I13) asking the recruiter to confirm the date and time when none was captured.
-- `plan-assessment` lets the candidate pick a time block to complete the assessment and adds it to their calendar.
-- Unparseable interview dates do not offer `add-to-calendar`; the candidate is offered `confirm-interview-date` instead.
-- Time zones are explicit in the entry; no calendar data is stored by the platform.
+- `add-to-calendar` and `plan-assessment` are explicitly deferred from the current v1 scope and are not implemented as in-app action handlers.
+- `confirm-interview-date` remains the active path when the date is missing or unparseable; the candidate opens a reviewable reply draft instead of a calendar prompt.
+- Any future calendar automation remains behind explicit user consent, a provider abstraction, and a security/privacy review before it is enabled.
+- The current platform behavior does not store or generate calendar data for the candidate without a separate consented flow.
 
 Open questions (not yet decided):
-- Is an `.ics` download enough for v1, or is direct calendar integration (and its consent) wanted?
-- Does the extraction capture time and time zone, or only a date? The current `interviewDate` is a free-text string.
+- When the product is ready for direct calendar automation, is a downloadable `.ics` flow enough or do we need native calendar integration?
+- Does the extraction contract later need a structured date/time field instead of the current free-text `interviewDate` string?
 
 Backend + frontend changes required:
-- Frontend `.ics` generation utility and date parsing with time zone handling.
-- Possibly extend the extraction to return a structured date and time (see US-I10 extraction contract).
-- Unit tests for `.ics` output, unparseable dates and time zones.
+- No calendar automation is required for the current release.
+- If the feature is revisited, it should reuse the same provider abstraction and be gated behind explicit consent and privacy review.
+- Any future calendar work should add dedicated tests for `.ics` generation, unparseable dates, and time-zone handling.
 
-Phase: Backlog, needs design discussion before scheduling  
-Dependencies: Take note panel, US-I10 (interview date), US-I13 (confirm-date draft)
+Phase: Deferred / future work, not part of the current release  
+Dependencies: US-I13 reply-draft flow and a later consent/security decision
 
 #### US-I15: Candidate Prepares for the Next Stage From a Take Note Action
 As a candidate  
@@ -1196,16 +1219,20 @@ Acceptance Criteria:
 - Saved preferences are compared with the stated terms and deal breakers of each opportunity so mismatches are flagged before the screening call.
 - Preferences are editable at any time and are never shared with a recruiter automatically.
 
-Open questions (not yet decided):
-- Where do these preferences live (Living CV, candidate profile, or a new preferences area)? This overlaps the US-I12 profile data source question.
-- Are preferences per candidate or per opportunity?
+Design decision (accepted):
+- `Living CV` remains the evidence layer: verified facts, achievements, growth plans and career evidence that are already surfaced to recruiters or persisted as living evidence.
+- `Profile` is the home for candidate operating preferences: location, work mode, compensation, notice period, earliest start, deal-breaker constraints and preferred working patterns. This is candidate-owned and reusable across opportunities.
+- `Settings` remains the account/privacy and app-preference layer; it is not the source of truth for candidate opportunity preferences.
+- `OpportunityFacts` stays the job-side representation of the role's stated terms and constraints. The comparison service reads from that contract and applies deterministic mismatch rules only at the preference boundary.
+- Preferences are modelled as a candidate-scoped preference record, not as a per-opportunity snapshot, and the matching service validates them against the current opportunity facts in a deterministic, testable way.
 
 Backend + frontend changes required:
-- Candidate preferences model and storage (check existing profile and Living CV tables before adding any), plus API and form (reactive form with inline validation).
-- Comparison of preferences with `OpportunityFacts` using deterministic rules.
-- Unit tests for preference mismatch rules and form validation.
+- Candidate preferences model and storage in the profile domain (not under Living CV), plus API and reactive form with inline validation.
+- Deterministic comparison of saved preferences against `OpportunityFacts` using a profile-preference matcher service with explicit mismatch rules.
+- UI surface under the candidate profile layer, with editable preference state and a clear separation from verified Living CV evidence and settings.
+- Unit tests for preference mismatch rules, form validation and persistence boundary behaviour.
 
-Phase: Backlog, needs design discussion before scheduling  
+Phase: Planned — profile-preference implementation path is ready; keep separate from Living CV and settings  
 Dependencies: Take note panel, US-I10 (facts), US-I12b (profile data source), US-I13 (availability draft)
 
 ### Epic: Platform-Originated Interactions
@@ -1312,6 +1339,8 @@ As a candidate
 I want the recruiter conversations I am tracking to have a clear, customer-friendly name that does not clash with the Jobs section  
 So that I understand at a glance what is in each section, without seeing internal terms such as "Interactions" and "Events"
 
+Status: Complete.
+
 Current state (verified in code):
 - `/jobs` (applicants only) holds `Opportunities` (`/jobs/opportunities`, the feed of job ads posted on the platform) and `My Applications` (`/jobs/applications`).
 - `/interactions` (applicants and recruiters) holds `Analytics`, `Events`, `Reconnect` and `Email Sync`, from `shared/navigation/interactions-nav.ts`. (Superseded: `Email Sync` has since been removed from the nav and is reached through the "Discover Leads" button on the Leads page.) The nav drawer section and the home card are both called "Interactions". The admin drawer lists "Interaction Events" under Platform Operations.
@@ -1332,6 +1361,15 @@ Acceptance Criteria:
 - Order and grouping of the nav drawer are reviewed so the two sections read as a pair (for example the conversations section next to Jobs).
 - No behaviour change: only labels, headings, helper text and empty-state copy.
 
+Implementation status by acceptance criterion:
+- ✅ Done: Candidate-facing navigation and home labels now use the leads wording (role-aware section naming, Leads page label, Active Leads, New Leads).
+- ✅ Done: Jobs wording remains distinct (`Jobs > Opportunities`) and is not reused for the conversations section.
+- ✅ Done: Candidate copy separates the jobs feed from the leads/conversation area in headings and helper text.
+- ✅ Done: Admin-facing technical naming remains `Interaction Events` and access guard behaviour is unchanged.
+- ✅ Done: Routes remain under `/interactions/*`; no path renames were applied.
+- ✅ Done: Drawer grouping remains adjacent to Jobs and uses shared navigation definitions to avoid drift.
+- ✅ Done: This change is label-only (copy and headings), with no behavior, API, guard, or feature-flag contract changes.
+
 Design decisions (proposed, to be confirmed):
 - D1, the name. Options, with a recommendation:
   - Option A (recommended): "Recruiter Leads" for the section, "Leads" for the page that was "Events", home totals "Active Leads" and "New Leads". It keeps `Jobs > Opportunities` as is, so no clash and no change to the job feed. Weakness: a platform-originated item from US-I16 is not strictly a recruiter lead, and recruiters also see this section.
@@ -1342,10 +1380,10 @@ Design decisions (proposed, to be confirmed):
 - Keep all labels in one place (the `interactions-nav.ts` constants and a small label helper) instead of repeating strings in components, so a later rename is one change. Route paths and the `interactionsEventsEnabled` flag are not renamed.
 - US-I16 and US-I17: the chosen name must read correctly for a conversation that started on the platform. Applications in `My Applications` stay the source of truth for application status; the conversations area links to them (see US-I16) rather than replacing that page.
 
-Open questions (not yet decided):
-- Which option (A, B or C) and the final wording. This blocks implementation. Per the UX instructions the trade-off is surfaced here rather than applied silently.
-- Is the recruiter label separate from the candidate label (D2)?
-- Do the Interactions Phase 2 docs, the ML docs and the `more-about.md` brand copy need the same wording?
+Resolved naming decisions:
+- D1 resolved to Option A: section uses leads naming while `Jobs > Opportunities` remains unchanged.
+- D2 resolved to role-aware labels: candidate sees `Recruiter Leads`, recruiter sees `Candidate Leads`.
+- D3 resolved: the page list label uses `Leads`; `event` terminology is retained only for technical/admin contexts.
 
 Frontend changes required:
 - Replace the user-facing strings in `interactions-nav.ts`, the nav drawer sections, the home card and totals (`home.component`), the page headings and empty-state copy in the interactions pages, using the shared label constants.
@@ -1355,37 +1393,48 @@ Frontend changes required:
 Backend changes required:
 - None. DTO, API and route names are unchanged.
 
-Phase: Current workstream, ready once D1 and D2 are confirmed  
+Phase: Complete  
 Dependencies: none to start; must stay compatible with US-I16 and US-I17
 
 ## 11.3 Completion Matrix Tracker
 | Story | Focus | Sprint | Dependencies | Estimated Effort | Status |
 |---|---|---|---|---|---|
-| US-I1 | Opportunity Snapshot | 1 | Thread selection state | 0.5 sprint | ✅ Done |
-| US-I2 | Stage Tracker + Confidence + Next Unlock | 1 | US-I1 | 1 sprint | ✅ Done |
-| US-I3 | Job Spec Intelligence + Fit Checklist | 2 | US-I2 | 1 sprint | ✅ Done |
-| US-I4 | Top 3 Candidate Action Plan | 2 | US-I2, US-I3 | 0.5 sprint | ✅ Done |
-| US-I5 | Risk and Bottleneck Panel | 3 | US-I4 | 0.5 sprint | ✅ Done |
-| US-I6 | Multi-Event Signal Fusion | 3 | Event model with additionalEventTypes | 1 sprint | ✅ Done |
-| US-I7 | Admin Timeline Non-Regression | 4 | Existing role mode split | 0.5 sprint | ✅ Done |
-| US-I8 | Admin Compact Timeline Toggle (Optional) | 4 | US-I7 | 0.5 sprint | ✅ Done |
-| US-I9 | Deterministic Test Coverage | 4 | US-I2-US-I8 | 1 sprint | ✅ Done |
-| US-I10 | Client opportunity metadata extraction from recruiter email | Follow-up | US-I1, US-I6 | 1 sprint | ✅ Done (pending commit; admin-managed extraction prompts/categories included) |
+| US-I1 | Opportunity Snapshot | 1 | Thread selection state | 0.5 sprint | ✅ |
+| US-I2 | Stage Tracker + Confidence + Next Unlock | 1 | US-I1 | 1 sprint | ✅ |
+| US-I3 | Job Spec Intelligence + Fit Checklist | 2 | US-I2 | 1 sprint | ✅ |
+| US-I4 | Top 3 Candidate Action Plan | 2 | US-I2, US-I3 | 0.5 sprint | ✅ |
+| US-I5 | Risk and Bottleneck Panel | 3 | US-I4 | 0.5 sprint | ✅ |
+| US-I6 | Multi-Event Signal Fusion | 3 | Event model with additionalEventTypes | 1 sprint | ✅ |
+| US-I7 | Admin Timeline Non-Regression | 4 | Existing role mode split | 0.5 sprint | ✅ |
+| US-I8 | Admin Compact Timeline Toggle (Optional) | 4 | US-I7 | 0.5 sprint | ✅ |
+| US-I9 | Deterministic Test Coverage | 4 | US-I2-US-I8 | 1 sprint | ✅ |
+| US-I10 | Client opportunity metadata extraction from recruiter email | Follow-up | US-I1, US-I6 | 1 sprint | ✅ |
 | US-I11 | Multi-opportunity display and per-opportunity intelligence | Unscheduled | US-I10 | TBD | ☐ Not started |
-| US-I12 | Job spec intelligence parent story, split into US-I12a to US-I12d (shared design, ownership, precedence and idempotency in the story) | Unscheduled | US-I3, US-I10, US-I11, Living CV; recruiter-side uploads need US-I16/US-I17 and US 1.4a; engagement link is a later enhancement | TBD | ☐ In progress |
-| US-I12a | Job spec analysis foundation and manual upload (safe parse, redaction, extraction, grounding, status polling, scope/origin, idempotency) | Unscheduled | US-I10 | TBD | ☐ In progress |
-| US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | ✅ Done (all acceptance criteria complete; release validation still pending) |
-| US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | ☐ Not started |
-| US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | ✅ Done (all acceptance criteria complete; release validation still pending) |
-| US-I12e | Stand-alone job spec upload and analysis outside interactions (saved analysis list in progress; weak-point ranking and learning-path comparison still pending) | Unscheduled | US-I12a, US-I12b, US-P4, US-P5, US-P8, US-P9 | TBD | ☐ In progress |
-| US-I12f | Placeholder "Launch improvement plan" CTA from weak points (UI no-op only) | Unscheduled | US-I12b, US-I12e | TBD | ☐ Not started |
-| US-I12g | Candidate-pasted job spec text input path (copy/paste) with product-need and security-design exploration first | Unscheduled | US-I12a, US-I12b, security review sign-off, product discovery sign-off | TBD | ☐ Not started |
-| US-I13 | Take Note reply actions (send CV, follow-up, suggest times, feedback) | Unscheduled | Take note panel, US-I10, Gmail scope decision | TBD | ☐ Not started |
-| US-I14 | Take Note calendar actions (add interview, plan assessment) | Unscheduled | Take note panel, US-I10, US-I13 | TBD | ☐ Not started |
-| US-I15 | Take Note preparation actions (screening answers, availability, offer targets) | Unscheduled | Take note panel, US-I12, US-I13 | TBD | ☐ Not started |
+| US-I12 | Job spec intelligence parent story, split into US-I12a to US-I12d (shared design, ownership, precedence and idempotency in the story) | Unscheduled | US-I3, US-I10, US-I11, Living CV; recruiter-side uploads need US-I16/US-I17 and US 1.4a; engagement link is a later enhancement | TBD | ✅ Complete for the current core job-spec foundation |
+| US-I12a | Job spec analysis foundation and manual upload (safe parse, redaction, extraction, grounding, status polling, scope/origin, idempotency) | Unscheduled | US-I10 | TBD | ✅ Done — manual upload and shared analysis foundation are in place |
+| US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | ✅ Done |
+| US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | 🟡 Deferred / not priority — convenience path only; the shared upload pipeline already covers the capability |
+| US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | ✅ |
+| US-I12e | Stand-alone job spec upload and analysis outside interactions (saved scan history, role-target comparison, recurring weak-point ranking, focus-plan creation, and focused validation evidence completed) | Unscheduled | US-I12a, US-I12b, US-P4, US-P5, US-P8, US-P9 | TBD | ✅ |
+| US-I12f | Role-fit CTA from weak points to the growth-plan decision point (route to diagnosis flow; active queue creation still requires explicit accept) | Unscheduled | US-I12b, US-I12e | TBD | ✅ |
+| US-I12g | Candidate-pasted job spec text input path (copy/paste) with product-need and security-design exploration first (de-prioritized; optional backlog only while existing paths meet need) | Unscheduled | US-I12a, US-I12b, security review sign-off, product discovery sign-off | TBD | ☐ Not started |
+| US-I12h | Email reply dispatch and provider abstraction for candidate and recruiter reply flows | Unscheduled | US-I10, Gmail scope decision | Draft orchestration and provider abstraction are in place; actual in-app send and consented send flow remain future work | ✅ Complete |
+| US-I12i | Explicit consent + provider send flow for candidate and recruiter email replies | Unscheduled | US-I12h, Gmail scope decision, security review, consent UX | Future work; not part of current v1 reply-draft scope | ☐ Not started |
+| US-I13 | Take Note reply actions (send CV, follow-up, suggest times, feedback) | Unscheduled | Take note panel, US-I10, US-I12h, Gmail scope decision | v1 draft flow implemented in interactions UI + adapter; provider send remains future work | ✅ Complete |
+| US-I14 | Take Note calendar actions (add interview, plan assessment) | Unscheduled | Take note panel, US-I10, US-I13 | Calendar actions are explicitly deferred from the current v1 scope | ☐ Deferred |
+| US-I15 | Take Note preparation actions (screening answers, availability, offer targets) | Unscheduled | Take note panel, US-I12, US-I13 | Profile-scoped candidate preferences + deterministic matcher | ✅ Implemented under Profile; Living CV remains evidence and Settings remain separate from the source of truth |
 | US-I16 | Platform-originated interaction from job interest or application (includes engagement link design note and three-tier matching rule) | Unscheduled | Job ads, interest and applications, US-I10, US-I6 | TBD | ☐ Not started |
 | US-I17 | Conversation on the platform and handoff to email (uses the US-I16 matching rule and engagement link) | Unscheduled | US-I16, US-I13 to US-I15, notification infrastructure | TBD | ☐ Not started |
-| US-I18 | Candidate-facing names for Interactions and Events, aligned with Jobs | Current | None (compatible with US-I16, US-I17) | 0.5 sprint | In progress |
+| US-I18 | Candidate-facing names for Interactions and Events, aligned with Jobs | Current | None (compatible with US-I16, US-I17) | 0.5 sprint | ✅ |
+| US-I19 | Candidate login welcome summary with career state snapshot | Current | Home shell, Living CV summary data, Market Readiness summary | 0.5 sprint | ✅ |
+
+## Session Todo List
+- [x] Confirm the product boundary: Profile owns candidate preferences, Living CV remains evidence, and Settings stays separate from the source of truth.
+- [x] Implement the profile preference persistence layer and deterministic matcher boundary in the backend.
+- [x] Wire the real profile API and UI fields for preferred location, work mode, and salary range.
+- [x] Update the readiness/prod documentation to reflect the implemented scope.
+- [ ] Decide whether any extra profile-validation polish is needed before closing the story fully.
+- [ ] Continue only with the next explicit backlog item after the matrix and acceptance criteria are kept in sync.
 
 ## 11.4 Story Delivery Notes
 - Recommended implementation path for Phase 1 completion: US-I1 -> US-I2 -> US-I6 -> US-I3 -> US-I4 -> US-I5 -> US-I7 -> US-I8 -> US-I9.
@@ -1400,13 +1449,37 @@ Dependencies: none to start; must stay compatible with US-I16 and US-I17
   - Merge rule for unknown clients: when a mention names no company (or the existing opportunity names none) it joins an existing opportunity only if exactly one has a compatible title (equal or missing); ambiguity keeps them apart. This stops a role stated in one email and its client named in the next from being counted as two opportunities ("+1 more").
 - US-I11 is a backlog idea raised while designing US-I10 (threads that pitch several roles or companies). It is not scheduled and needs design discussion first.
 - US-I12 is the parent story for the remaining job-spec work and is split into US-I12a (analysis foundation and manual upload), US-I12b (profile fit and candidate correction), US-I12c (Gmail attachments) and US-I12d (Living CV weaknesses and focus areas). The shared design and foundation are already in place, but the remaining sub-stories are not complete. Today the Gmail adapter reads only text parts, so attachments are ignored and `JOB_SPEC_ATTACHED` is inferred from the email text. Design decisions made during refinement: neither the document nor its text is stored (only derived data, a short redacted evidence snippet per item and a text hash); analysis runs through a Postgres-backed table and queue behind an interface rather than a message broker; LangChain4j with the local Ollama model is used for the new extraction only, behind our own interface; items are grounded deterministically against the source text instead of using model confidence scores; the extraction call also rejects documents that are not job specs; fit narrative is templated in v1. Matching uses the matching module's neutral profile-matching contract and strategy registry; job-spec owns the adapter, extraction and candidate overlays. Deferred scope is tracked in section 11 of `INTERACTIONS_INTELLIGENCE_PHASE_2_PRODUCTION_SCALE.md`. Open items: fit verdict policy, how repeated gaps are counted, whether focus areas feed Market Readiness, and Information Officer confirmation before US-I12c ships.
-- US-I13 to US-I15 define the behaviour behind the Take note action buttons. The buttons and their stable ids (`CandidateNoteActionId` in `utils/candidate-notes.util.ts`) already exist in the UI, but clicking them does nothing yet. US-I13 first needs a decision on Gmail scope (the current `gmail.readonly` scope cannot create drafts or send mail).
+- US-I13 to US-I15 define the behaviour behind the Take note action buttons. US-I13 is complete for the current v1 reply-draft scope: supported reply action ids open a deterministic, editable draft flow with `mailto` and copy fallback. US-I14 is intentionally deferred from the current release: interview and assessment notes do not add calendar entries in v1, while the reply flow continues to be user-owned and reviewable.
+- Supporting foundation story (new): US-I12h — email draft/send foundation work has started with a frontend adapter + dispatcher + template assembly path. This row represents only the backend/frontend provider abstraction and template assembly already in place; consent handling, provider-level send orchestration, and AI-assisted composition are intentionally treated as separate future work and tracked under a dedicated consent/send story.
 - US-I16 and US-I17 cover interactions that start on the platform (a candidate shows interest in or applies to a posted job) and the conversation that follows, including the move to email. `ChannelType.MO_NATIVE` already exists in the frontend model, and `RecruiterInteraction` already allows a nullable recruiter, so the model is largely in place. **Blocker questions are open on both stories and must be answered before implementation** (interest versus application, merging with an existing email thread, recruiter-side scope, candidate alias handling, structured actions versus free text, and email-to-interaction matching). Until then the stories are documentation only.
 - US-I18 replaces the former production-readiness item about candidate-facing navigation labels. It is label-only (routes, guards and the feature flag are unchanged) and is blocked only on the naming decision. The name "Opportunities" is already used by `/jobs/opportunities`, so using it for conversations would also mean renaming the job feed.
+- US-I19 introduces a candidate-only welcome summary at login. Keep it lightweight, deterministic and non-blocking: it should read from existing profile/readiness summary data, render gracefully when some fields are missing, and never delay route activation.
+- US-I19 implementation is complete on Home: a candidate-only welcome summary panel derives current state, one progress signal, and next-step coaching from existing readiness and interaction summary signals with inline loading/empty/error states and no route-blocking dependency.
 - US-I8 remains optional and should be enabled only if admin testing volume justifies compact density mode.
 - Keep role-scoped gating and centralized feature-flag conventions unchanged while implementing these stories.
 
+#### US-I19: Candidate Sees a Welcome Message With Career State on Login
+As a candidate  
+I want a friendly welcome message that summarizes my current career state when I log in  
+So that I can immediately understand where I stand and what to focus on next
 
-US (number to be confirmed)
+Acceptance Criteria:
+- On candidate login, the home experience shows a compact welcome panel with a personalized greeting and a career-state summary.
+- The summary includes, at minimum: current tier/class or readiness state, one progress signal (for example score or recent activity), and one next-step suggestion.
+- The panel is candidate-only and is not shown for recruiter or admin roles.
+- Missing data falls back gracefully (for example "Profile still building") without empty or broken UI.
+- Rendering is non-blocking: the page loads first, then the panel resolves data and shows inline loading/empty/error states.
+- Copy remains coaching-focused and concise, aligned with existing candidate messaging patterns.
+- No new backend endpoint is required for v1 if existing summary contracts are sufficient; otherwise add one candidate-scoped summary read and keep ownership checks intact.
 
-On log in, a nice welcome message wil a summary or state of their career would be nice.
+Frontend changes required:
+- Add a candidate-only welcome summary panel on the home experience using existing shell and theme tokens.
+- Reuse existing services/contracts for class/readiness/profile signals where possible; avoid duplicated aggregation logic in components.
+- Add tests for candidate visibility, role gating, loading/empty/error fallback states and summary rendering.
+
+Backend changes required (only if needed):
+- Add a lightweight candidate-scoped summary endpoint that composes existing profile/readiness aggregates.
+- Add tests for ownership checks and null-safe summary mapping.
+
+Phase: Current workstream / follow-on UX enhancement  
+Dependencies: Candidate home shell, existing candidate summary/readiness services

@@ -1,10 +1,13 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { ChallengeNudgeComponent } from '../../shared/components/challenge-nudge/challenge-nudge.component';
 import { AuthService } from '../../none-functional-features/authentication-and-authorization/services/auth.service';
 import { Subject, takeUntil } from 'rxjs';
 import { MarketReadinessBreakdown } from '../recruitment/candidate/models/goal.model';
 import { MarketReadinessService } from '../recruitment/candidate/services/market-readiness.service';
+import { CandidateChallengeService } from '../recruitment/candidate/challenges/candidate-challenge.service';
+import { CandidateChallengeView } from '../recruitment/candidate/challenges/challenge.model';
 import { InteractionService } from '../interactions/services/interaction.service';
 import { InteractionSummary, summariseInteractions } from '../interactions/utils/interaction-summary.util';
 import { getInteractionsNavLinksForRole, NavLink } from '../../shared/navigation/interactions-nav';
@@ -20,10 +23,19 @@ interface NavigationTile {
   children?: readonly NavLink[];
 }
 
+interface CandidateWelcomeSummary {
+  title: string;
+  status: string;
+  progressLabel: string;
+  progressValue: string;
+  description: string;
+  nextStep: string;
+}
+
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ChallengeNudgeComponent],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.css']
 })
@@ -39,11 +51,18 @@ export class HomeComponent implements OnInit, OnDestroy {
   isSidebarOpen = false;
   marketReadiness: MarketReadinessBreakdown | null = null;
   interactionSummary: InteractionSummary | null = null;
+  candidateWelcomeSummary: CandidateWelcomeSummary | null = null;
+  candidateWelcomeState: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+  challengeNudgeChallenges: CandidateChallengeView[] = [];
   private interactionsSubscribed = false;
+  private marketReadinessLoaded = false;
+  private marketReadinessFailed = false;
+  private interactionSummaryLoaded = false;
+  private interactionSummaryFailed = false;
   navigationTiles: NavigationTile[] = [
     {
-      title: 'Interactions',
-      description: 'Track all recruitment communications across platforms - from first contact to hire',
+      title: 'Leads',
+      description: 'Track every recruiter conversation and next step across channels.',
       icon: 'clipboard',
       route: '/interactions',
       color: '#0ea5e9',
@@ -122,6 +141,14 @@ export class HomeComponent implements OnInit, OnDestroy {
       roles: ['APPLICANT']
     },
     {
+      title: 'Career Pathways',
+      description: 'Browse reviewed role-transition templates and subscribe to the pathway that fits your next move.',
+      icon: 'map',
+      route: '/career-development/pathways',
+      color: '#0ea5e9',
+      roles: ['APPLICANT']
+    },
+    {
       title: 'Settings',
       description: 'Manage your account and preferences',
       icon: 'settings',
@@ -134,7 +161,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     private router: Router,
     private marketReadinessService: MarketReadinessService,
-    private interactionService: InteractionService
+    private interactionService: InteractionService,
+    private challengeService: CandidateChallengeService
   ) {}
 
   ngOnInit(): void {
@@ -154,13 +182,17 @@ export class HomeComponent implements OnInit, OnDestroy {
         this.userRoles = this.authService.getUserRoles();
         this.userPersona = this.authService.getUserPersona();
         this.loadMarketReadinessSummary();
+        this.loadChallengeNudge();
         this.loadInteractionSummary();
+        this.resolveCandidateWelcomeSummary();
       });
 
     this.userRoles = this.authService.getUserRoles();
     this.userPersona = this.authService.getUserPersona();
     this.loadMarketReadinessSummary();
+    this.loadChallengeNudge();
     this.loadInteractionSummary();
+    this.resolveCandidateWelcomeSummary();
   }
 
   ngOnDestroy(): void {
@@ -189,14 +221,27 @@ export class HomeComponent implements OnInit, OnDestroy {
   private loadMarketReadinessSummary(): void {
     if (!this.isApplicant()) {
       this.marketReadiness = null;
+      this.marketReadinessLoaded = false;
+      this.marketReadinessFailed = false;
+      this.resolveCandidateWelcomeSummary();
       return;
     }
 
     this.marketReadinessService.getMyMarketReadiness()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
-        next: (readiness) => this.marketReadiness = readiness,
-        error: () => this.marketReadiness = null
+        next: (readiness) => {
+          this.marketReadiness = readiness;
+          this.marketReadinessLoaded = true;
+          this.marketReadinessFailed = false;
+          this.resolveCandidateWelcomeSummary();
+        },
+        error: () => {
+          this.marketReadiness = null;
+          this.marketReadinessLoaded = true;
+          this.marketReadinessFailed = true;
+          this.resolveCandidateWelcomeSummary();
+        }
       });
   }
 
@@ -209,15 +254,151 @@ export class HomeComponent implements OnInit, OnDestroy {
     return this.isApplicant() || this.authService.hasRole('RECRUITER');
   }
 
+  private loadChallengeNudge(): void {
+    if (!this.isApplicant()) {
+      this.challengeNudgeChallenges = [];
+      return;
+    }
+
+    this.challengeService.getAvailableChallenges()
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: challenges => {
+          this.challengeNudgeChallenges = challenges
+            .filter(challenge => challenge.enrolmentStatus === null)
+            .sort((a, b) => b.rewardPoints - a.rewardPoints)
+            .slice(0, 3);
+        },
+        error: () => this.challengeNudgeChallenges = []
+      });
+  }
+
   private loadInteractionSummary(): void {
     if (this.interactionsSubscribed || !this.showInteractionSummary()) {
+      this.resolveCandidateWelcomeSummary();
       return;
     }
 
     this.interactionsSubscribed = true;
     this.interactionService.getThreads()
       .pipe(takeUntil(this.destroy$))
-      .subscribe(threads => this.interactionSummary = summariseInteractions(threads));
+      .subscribe({
+        next: (threads) => {
+          this.interactionSummary = summariseInteractions(threads);
+          this.interactionSummaryLoaded = true;
+          this.interactionSummaryFailed = false;
+          this.resolveCandidateWelcomeSummary();
+        },
+        error: () => {
+          this.interactionSummary = null;
+          this.interactionSummaryLoaded = true;
+          this.interactionSummaryFailed = true;
+          this.resolveCandidateWelcomeSummary();
+        }
+      });
+  }
+
+  showCandidateWelcomeSummary(): boolean {
+    return this.isApplicant();
+  }
+
+  private resolveCandidateWelcomeSummary(): void {
+    if (!this.isApplicant()) {
+      this.candidateWelcomeSummary = null;
+      this.candidateWelcomeState = 'empty';
+      return;
+    }
+
+    const hasAnySignal = !!this.marketReadiness || !!this.interactionSummary;
+    const hasAnyFailure = this.marketReadinessFailed || this.interactionSummaryFailed;
+
+    if (!hasAnySignal && !this.marketReadinessLoaded && !this.interactionSummaryLoaded && !hasAnyFailure) {
+      this.candidateWelcomeSummary = null;
+      this.candidateWelcomeState = 'loading';
+      return;
+    }
+
+    if (!hasAnySignal && hasAnyFailure) {
+      this.candidateWelcomeSummary = null;
+      this.candidateWelcomeState = 'error';
+      return;
+    }
+
+    if (!hasAnySignal) {
+      this.candidateWelcomeSummary = null;
+      this.candidateWelcomeState = 'empty';
+      return;
+    }
+
+    this.candidateWelcomeSummary = {
+      title: this.getCandidateWelcomeTitle(),
+      status: this.marketReadiness ? 'Career snapshot' : 'Profile still building',
+      progressLabel: this.getCandidateProgressLabel(),
+      progressValue: this.getCandidateProgressValue(),
+      description: this.getCandidateWelcomeDescription(),
+      nextStep: this.getCandidateWelcomeNextStep()
+    };
+    this.candidateWelcomeState = 'ready';
+  }
+
+  private getCandidateWelcomeTitle(): string {
+    if (!this.marketReadiness) {
+      return 'Welcome to your career workspace';
+    }
+
+    return `${this.marketReadiness.marketReadinessTier} readiness`;    
+  }
+
+  private getCandidateProgressLabel(): string {
+    if (this.marketReadiness) {
+      return 'Readiness score';
+    }
+
+    return 'Active leads';
+  }
+
+  private getCandidateProgressValue(): string {
+    if (this.marketReadiness) {
+      return `${this.marketReadiness.totalScore}`;
+    }
+
+    if (this.interactionSummary) {
+      return `${this.interactionSummary.activeInteractions}`;
+    }
+
+    return '—';
+  }
+
+  private getCandidateWelcomeDescription(): string {
+    if (this.marketReadiness) {
+      if (this.marketReadiness.pointsToNextTier > 0) {
+        return `${this.marketReadiness.pointsToNextTier} points to ${this.getNextTierLabel()} tier.`;
+      }
+
+      return 'You are already in the top readiness tier.';
+    }
+
+    if (this.interactionSummary) {
+      return `${this.interactionSummary.newOpportunities} new leads are waiting for your response.`;
+    }
+
+    return 'Profile still building.';
+  }
+
+  private getCandidateWelcomeNextStep(): string {
+    if (this.interactionSummary && this.interactionSummary.newOpportunities > 0) {
+      return 'Review your newest leads and respond to the strongest fit first.';
+    }
+
+    if (this.marketReadiness && this.marketReadiness.pointsToNextTier > 0) {
+      return `Focus on actions that move you ${this.marketReadiness.pointsToNextTier} points closer to ${this.getNextTierLabel()}.`;
+    }
+
+    if (this.challengeNudgeChallenges.length > 0) {
+      return 'Complete one recommended challenge to keep your momentum high.';
+    }
+
+    return 'Update your Living CV to unlock stronger fit guidance and next-step coaching.';
   }
 
   getInteractionsTileTitle(): string {
@@ -293,6 +474,10 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   logout(): void {
     this.authService.logout();
+  }
+
+  getTileTitle(tile: NavigationTile): string {
+    return tile.route === '/interactions' ? this.getInteractionsTileTitle() : tile.title;
   }
 
   getVisibleTiles(): NavigationTile[] {

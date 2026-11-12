@@ -331,6 +331,20 @@ describe('JobSpecBriefComponent', () => {
       expect(modal?.querySelector('.fit-chart')).toBeTruthy();
     });
 
+    it('shows the improvement-plan placeholder action for weak points and keeps it no-op', () => {
+      const component = fixture.debugElement.query(By.directive(JobSpecBriefComponent)).componentInstance as JobSpecBriefComponent;
+      component.openProfileFitModal();
+      fixture.detectChanges();
+
+      const action = element.querySelector('.placeholder-improvement-action') as HTMLButtonElement;
+      expect(action?.textContent).toContain('Launch improvement plan');
+
+      action.click();
+      fixture.detectChanges();
+
+      expect(host.actions).toEqual([]);
+    });
+
     it('lets the candidate add a missed requirement', () => {
       const component = fixture.debugElement.query(By.directive(JobSpecBriefComponent)).componentInstance as JobSpecBriefComponent;
       component.startAdding();

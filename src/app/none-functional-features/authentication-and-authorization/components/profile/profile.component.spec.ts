@@ -22,6 +22,10 @@ describe('ProfileComponent', () => {
     talentPersona: 'WARM_LEAD',
     availableInMonths: 2,
     companyWebsite: null,
+    preferredLocation: 'Johannesburg',
+    workMode: 'HYBRID',
+    salaryMinimum: 450000,
+    salaryMaximum: 750000,
     userTypes: ['APPLICANT'],
     createdAt: '2026-09-01',
     lastLogin: '2026-09-28T08:30:00',
@@ -69,6 +73,10 @@ describe('ProfileComponent', () => {
     expect(component.profileForm.controls.firstName.value).toBe('Jane');
     expect(component.profileForm.controls.preferredContactMethod.value).toBe('EMAIL');
     expect(component.profileForm.controls.availableInMonths.value).toBe(2);
+    expect(component.profileForm.controls.preferredLocation.value).toBe('Johannesburg');
+    expect(component.profileForm.controls.workMode.value).toBe('HYBRID');
+    expect(component.profileForm.controls.salaryMinimum.value).toBe(450000);
+    expect(component.profileForm.controls.salaryMaximum.value).toBe(750000);
   });
 
   it('should open the edit drawer with current profile values', () => {
@@ -97,6 +105,10 @@ describe('ProfileComponent', () => {
       preferredContactMethod: 'PHONE',
       talentPersona: 'WARM_LEAD',
       availableInMonths: 2,
+      preferredLocation: 'Cape Town',
+      workMode: 'REMOTE',
+      salaryMinimum: 500000,
+      salaryMaximum: 800000,
       bio: 'Updated bio'
     });
 
@@ -111,6 +123,10 @@ describe('ProfileComponent', () => {
       preferredContactMethod: 'PHONE',
       talentPersona: 'WARM_LEAD',
       availableInMonths: 2,
+      preferredLocation: 'Cape Town',
+      workMode: 'REMOTE',
+      salaryMinimum: 500000,
+      salaryMaximum: 800000,
       companyWebsite: null
     });
     expect(component.saveMessage()).toBe('Profile updated successfully.');

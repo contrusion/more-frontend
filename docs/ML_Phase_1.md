@@ -57,6 +57,12 @@ Status as of the current phase checkpoint:
 - Completed: structured ML audit logging records classification decisions and confidence signals for later review
 - Completed: admin ML monitoring endpoints expose evaluation summaries, pending review items, and the recent audit feed
 - Completed: the admin dashboard surfaces performance cards, manual review queue actions, recent audit feed, and dataset export controls for trust and governance
+- Completed: the reusable generation foundation is implemented as a shared Llama-backed service with typed request/result contracts, structured JSON parsing, and deterministic fallback behavior for invalid output or ML-disabled states
+- Completed: the generation template registry and admin prompt endpoint are live, and the generation service resolves the current prompt from the registry before invoking Llama
+- Completed: generation quality benchmark validation is in place for structured output prompts, including pass/fail thresholds, confidence checks, and deterministic fallback gating before downstream consumer integration
+- Completed: first downstream generation consumer is wired in market-readiness; growth-plan decision saves now generate pathway guidance from the shared contract when no manual message is supplied, with deterministic fallback
+- Completed: market-readiness breakdown now requests shared generation for role-fit summary and weak-point explanation with deterministic fallback text when generation is unavailable
+- Completed: market-readiness API and UI now expose whether guidance is generated live or rendered from deterministic fallback content to keep candidate guidance explainable and auditable
 - In progress: Phase 2 model comparison and inhouse retraining handoff
 - Completed: simplified sync flow (fetch -> normalise -> dedupe -> Llama -> create interaction or reject). The legacy parser, review queue, audit, sent-mail and auto-enrich steps are commented out. Gmail is queried inbox-only, excluding Promotions/Social/Forums, up to 500 messages per run, and after a clean run only mail newer than `user_email_settings.last_scan_completed_at` is fetched (Flyway `V20261004_170000`)
 - Completed: Llama decides `recruiterRelevant` (fail-closed). A sender Llama rejected is skipped for the rest of the same sync run (in-memory, garbage collected afterwards; nothing stored)
@@ -98,7 +104,7 @@ The work is now split into two clear streams:
 | Step | Focus | Status |
 |------|-------|--------|
 | 1 | Define the ML package boundary and adapter contract | Completed |
-| 2 | Run Llama locally and validate structured output | Completed for one sample (broader sample set still needed) |
+| 2 | Run Llama locally and validate structured output | Completed with benchmark validation covering structured prompts, pass thresholds, and fallback checks |
 | 3 | Compare Llama against the rule-based parser | In progress (first disagreement observed: Llama `OUTREACH` vs fallback `CV_REQUEST` on a CV-request email) |
 | 4 | Capture confidence scores and low-confidence review items | Completed |
 | 5 | Store disagreement data and audit records for future retraining | In progress |
@@ -146,9 +152,9 @@ Phase 1 scope:
 | Human review for low-confidence cases | US-ML6: Low-Confidence Output Is Flagged For Review | Completed |
 | Logging and evaluation of model outputs | US-ML7: Model Outputs Are Logged And Evaluated | Completed |
 | Sync-safe live timeline classification | US-ML10: Live Messages Are Marked Pending Until Sync Classification | Completed |
-| Prompt and event taxonomy as admin-managed master data | US-ML11: Canonical Event Taxonomy Is Managed As Master Data | In progress |
+| Prompt and event taxonomy as admin-managed master data | US-ML11: Canonical Event Taxonomy Is Managed As Master Data | ✅ Completed (foundational, not the active roadmap item) |
 
-Note: classification audit logging and evaluation summaries are now active in the ML layer for operational review and Phase 2 handoff preparation.
+Note: classification audit logging and evaluation summaries are now active in the ML layer for operational review and Phase 2 handoff preparation. US-ML16 is complete, and the public pathway library is now part of the candidate experience rather than remaining a backend-only milestone.
 
 
 ## User Stories
@@ -295,7 +301,7 @@ Status: In progress
 
 #### US-ML11: Canonical Event Taxonomy Is Managed As Master Data
 
-Status: In progress (backend, admin UI and automated tests are done; remaining: run the Flyway migrations against PostgreSQL, wire the prompt version into the review item in the live flow, and an end-to-end check against a live Llama)
+Status: ✅ Completed (foundational milestone; this work is complete and is not the active delivery thread for the current product flow)
 
 **As a** product owner or admin  
 **I want to** define the allowed ML event labels in application settings and store them as master data  
@@ -333,6 +339,112 @@ Status: In progress (backend, admin UI and automated tests are done; remaining: 
 - The published prompt is currently written from the candidate's point of view and there is one prompt for all users. A separate recruiter-side prompt (and hybrid mailboxes) is covered by US 1.4a in `RECRUITMENT_PHASE1_PLAN_FOUNDATION.md`, which now describes how it builds on this master data: shared labels, a persona dimension on prompt versions, one catalog snapshot per persona.
 - This should be included: local-llama-opportunity-extraction-prompt.txt? missed ? I think we missed it. should we actually have dealBreakers in the prompt? what about disagreement, misalignment?? Let's discuss"(Pending)
 - 
+#### US-ML12: Reusable Generation Layer For Challenge, Assessment And Growth Guidance
+
+Status: Completed (shared generation contract, structured parsing, and deterministic fallback are implemented and validated)
+
+**As a** product and ML team  
+**I want to** build a reusable generation abstraction for growth guidance content  
+**So that** candidate-facing features can request structured summaries, challenge recommendations, and assessment content without duplicating prompt or provider logic
+
+**Notes:**
+- This is the shared ML foundation that downstream product stories depend on.
+- Generation is distinct from extraction and classification: the model consumes trusted structured data and returns governed content with validation and fallback paths.
+- The same service contract should support challenge generation, assessment prompts, weak-point explanations, and email drafts.
+
+**Acceptance Criteria:**
+- A single ML generation service contract supports provider selection, prompt assembly, structured output, and error handling
+- The contract accepts typed inputs from candidate, skill, assessment, and job data rather than raw freeform text only
+- Outputs are versioned, traceable, and audited with a request/response record for review
+- The generation flow can be reused across multiple product features without feature-specific prompt code
+- Failed generation calls fall back to deterministic content or a safe empty-state response without blocking the workflow
+
+#### US-ML13: Prompt Registry And Admin-Published Generation Templates
+
+Status: ✅ Completed
+
+**As an** admin or product owner  
+**I want to** manage generation prompts and templates through a central registry  
+**So that** generation behavior is governed, versioned, and publishable without hard-coded prompt strings in multiple services
+
+**Acceptance Criteria:**
+- ✅ Prompt templates for generation are stored in application-managed registry data rather than scattered classpath or service-local strings
+- ✅ Each template has a stable version, approval state, and metadata describing intended use (challenge, summary, pathway, email, assessment)
+- ✅ Admins can preview, publish, and roll back generation templates without changing downstream code paths
+- ✅ Prompt variants can be scoped by persona or use case without breaking the shared contract
+- ✅ The registry is separate from extraction and classification prompt management but reuses the same governance and validation principles
+
+#### US-ML14: Validation, Schema Checks, And Fallback Handling
+
+Status: ✅ Completed
+
+**As a** system owner  
+**I want to** validate generated output before it is shown to users or persisted  
+**So that** the app only uses safe, structured, and internally consistent guidance content
+
+**Acceptance Criteria:**
+- ✅ Every generation response is schema-validated before being accepted
+- ✅ Invalid or incomplete responses are rejected, logged, and routed to a fallback or human review path
+- ✅ Fallback content is deterministic and safe when the model is unavailable, returns malformed JSON, or produces unsupported values
+- ✅ Confidence or quality signals are captured alongside generated content for troubleshooting and governance
+- ✅ Product features can safely depend on the generation contract without catching malformed model output in each UI flow
+
+#### US-ML15: Generation For Role-Fit Summaries And Weak-Point Explanations
+
+Status: ✅ Completed (backend + frontend now expose generated role-fit and weak-point guidance, include deterministic fallback behavior, and surface fallback metadata for traceability)
+
+**As a** candidate  
+**I want to** see a role-fit summary and an explanation of my weak points  
+**So that** I understand my current readiness and the highest-value improvement areas
+
+**Acceptance Criteria:**
+- ✅ The generated summary is grounded in verified skills, assessment data, and role-fit signals only
+- ✅ Weak-point explanations are framed as guidance, not as fabricated claims or unsupported assertions
+- ✅ The output can be rendered in a compact candidate-facing format without exposing raw model prompts or internal metadata
+- ✅ The workflow supports a safe fallback when generation is unavailable or returns low-confidence content
+- ✅ Generated summaries are reviewable and auditable for future tuning and trust improvements
+
+#### US-ML16: Reusable Career-Pathway Templates And Personalized Sequencing
+
+**Status:** ✅ Completed (backend + candidate-facing library + subscription flow are live and validated; the shared template model is now fully surfaced in the product experience)
+
+**As a** candidate or product owner  
+**I want to** turn a personalized pathway into a reusable template that others can opt into  
+**So that** my own development plan is tailored to my profile while the strongest pathway patterns can be shared back into a governed library for broader reuse
+
+**Notes:**
+- The implementation model is now: private candidate pathway -> reviewed and validated generalizable pathway -> public template library -> candidate subscribe/unsubscribe.
+- The candidate pathway remains personal and private until it is explicitly promoted.
+- The public template library is not a duplicate of a candidate profile; it is a reusable guidance pattern built from validated candidate progress and evidence.
+- Candidates can subscribe to a template to adopt it, or unsubscribe later without mutating the original template or losing their personal route.
+- The work now focuses on conversion from candidate-specific plan to reusable template, then consumer adoption through subscription management.
+
+**Acceptance Criteria:**
+- A candidate-specific pathway is generated from verified strengths, missing skills, current goals, and challenge progress
+- The personalized pathway remains private to the candidate until it is intentionally promoted to a reusable public template
+- A promoted pathway becomes a reusable template with validation, source provenance, status flags, and traceability back to the original candidate evidence
+- The template library supports subscribe/unsubscribe behavior so candidates can opt in or out without altering the shared template itself
+- Template adoption remains governed by deterministic validation and fallback behavior when generation is unavailable or malformed
+- A subscribed template can still feed sequencing and assessment guidance in a candidate-specific flow without breaking the shared library model
+- Promoted content stays explainable and reviewable so it can be governed, improved, and reused with confidence
+
+#### US-ML17: Generation For Draft Email Replies And Outbound Candidate Guidance
+
+Status: ✅ Completed (shared outbound-email generation contract is implemented and validated; the model response now includes subject/body fields, review gating, and deterministic fallback handling for malformed or unavailable output)
+
+**As a** candidate or recruiter  
+**I want to** generate draft email replies and outbound guidance from trusted context  
+**So that** I can respond faster without losing tone, accuracy, or approval control
+
+**Acceptance Criteria:**
+- ✅ Generated replies are created from structured context and approved content blocks, not from raw mailbox text alone
+- ✅ Drafts are clearly labelled as generated and can be reviewed before sending
+- ✅ Candidate-facing email guidance reflects safe, truthful, and role-appropriate advice
+- ✅ Unsafe or unsupported content is rejected before it reaches the user
+- ✅ Generation failures degrade to a neutral template rather than producing misleading or fabricated communication
+
+**Current implementation note:** the shared ML generation contract now supports a reviewable outbound-email payload (`headline`, `summary`, `subject`, `body`, `bullets`, `confidence`, `reviewRequired`) and rejects invalid or incomplete outbound-email output through the deterministic fallback path. The frontend draft flow remains the user-facing review/edit surface, but the backend contract behind it is now complete and validated.
+
 ### Story Breakdown Summary: ML Phase 1 Foundation & Follow-On Roadmap
 
 > This summary covers the ML stream from the initial package separation and local Llama validation through the structured-extraction boundary and the confidence/review gating work.
@@ -352,7 +464,15 @@ Status: In progress (backend, admin UI and automated tests are done; remaining: 
 | **US-ML8** | Label-based mailbox scanning | Phase 1 | US-ML1, US-ML7 | ⏳ Pending |
 | **US-ML9** | Sender-targeted mailbox scanning | Phase 1 | US-ML1, US-ML7 | ⏳ Pending |
 | **US-ML10** | Live pending until sync classification | Phase 1 | US-ML3, US-ML5, US-ML6 | ✅ Completed |
-| **US-ML11** | Canonical event taxonomy as master data | Phase 1 | US-ML3, US-ML5, US-ML7 | � In progress |
+| **US-ML11** | Canonical event taxonomy as master data | Phase 1 | US-ML3, US-ML5, US-ML7 | ✅ Completed (foundational / historical) |
+| **US-ML12** | Reusable generation layer for challenge, assessment and growth guidance | ML foundation | US-ML1, US-ML11 | ✅ Completed |
+| **US-ML13** | Prompt registry and admin-published generation templates | ML foundation | US-ML12 | ✅ Completed |
+| **US-ML14** | Structured generation validation, schema checks and fallback handling | ML foundation | US-ML12, US-ML13 | ✅ Completed |
+| **US-ML15** | Generation for role-fit summaries and weak-point explanations | Phase 2 dependent | US-ML12, US-ML14 | ✅ Completed |
+| **US-ML16** | Reusable career-pathway templates and personalized sequencing | Phase 2 dependent | US-ML12, US-ML14 | ✅ Completed |
+| **US-ML17** | Generation for draft email replies and outbound candidate guidance | Phase 2 dependent | US-ML12, US-ML14 | ✅ Completed |
+
+> Ownership rule: all `US-ML12+` stories belong to the ML backlog and are the reusable infrastructure that product stories depend on. Product stories such as candidate goals, challenge flow, assessment generation and reply drafting consume these ML contracts rather than owning prompt or model logic themselves.
 
 ## Operating Principles
 

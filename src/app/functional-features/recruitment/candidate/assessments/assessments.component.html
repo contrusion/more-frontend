@@ -1,6 +1,64 @@
-<section class="assessments-page">
-  <header class="assessments-header">
-    <h1>Assessments</h1>
-    <p>Track and review your assessments in one place.</p>
+<div class="section-page">
+  <header class="section-header">
+    <div class="section-header__content">
+      <div class="section-header__text">
+        <h1>Assessments</h1>
+        <p>Verify skills and progress your growth plan.</p>
+      </div>
+    </div>
   </header>
-</section>
+
+  <div class="section-body">
+    @if (selectedSkill()) {
+      <div class="form-card">
+        <h2>Skill verification</h2>
+        <p>
+          You are verifying <strong>{{ selectedSkill()?.name }}</strong>.
+          Evidence must pass before the skill contributes to Market Readiness.
+        </p>
+
+        @if (!verificationStarted()) {
+          <div class="form-actions">
+            <button class="btn-primary" type="button" (click)="startVerification()">Start verification</button>
+            <button class="btn-secondary" type="button" (click)="backToSkills()">Back to skills</button>
+          </div>
+        } @else if (verificationResult() === 'pending') {
+          <div class="alert-success">
+            Verification has started for {{ selectedSkill()?.name }}. Complete the short check to confirm whether this skill is trustworthy.
+          </div>
+
+          <div class="assessment-check">
+            <p class="assessment-counter">Question {{ currentQuestionIndex() + 1 }} of {{ skillAssessmentQuestions.length }}</p>
+            <h3>{{ currentQuestion().prompt }}</h3>
+
+            <div class="assessment-options">
+              @for (choice of currentQuestion().choices; track choice; let index = $index) {
+                <button class="btn-secondary" type="button" (click)="recordAnswer(index)">{{ choice }}</button>
+              }
+            </div>
+          </div>
+        } @else if (verificationResult() === 'passed') {
+          <div class="alert-success">
+            Verified. {{ selectedSkill()?.name }} is now marked as trusted and will contribute to Market Readiness.
+          </div>
+          <div class="form-actions">
+            <button class="btn-primary" type="button" (click)="backToSkills()">Return to skills</button>
+          </div>
+        } @else {
+          <div class="alert-warning">
+            Not verified yet. {{ selectedSkill()?.name }} remains untrusted and still contributes zero to Market Readiness until it is re-attempted successfully.
+          </div>
+          <div class="form-actions">
+            <button class="btn-primary" type="button" (click)="retryVerification()">Retry assessment</button>
+            <button class="btn-secondary" type="button" (click)="backToSkills()">Back to skills</button>
+          </div>
+        }
+      </div>
+    } @else {
+      <div class="empty-state">
+        <p>No verification track is selected yet.</p>
+        <button class="btn-primary" type="button" (click)="backToSkills()">Open skills</button>
+      </div>
+    }
+  </div>
+</div>

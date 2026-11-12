@@ -5,14 +5,12 @@ export type CandidateNoteTone = 'success' | 'warning' | 'danger' | 'info' | 'neu
 /** "now" notes concern the current stage; "ahead" notes prepare the candidate for a later stage. */
 export type CandidateNoteHorizon = 'now' | 'ahead';
 
-/** Identifies what a note's action button should do once its behaviour is implemented (US-I13 to US-I15). */
+/** Identifies what a note's action button should do once its behaviour is implemented (current v1 flow is reply-draft focused). */
 export type CandidateNoteActionId =
   | 'send-cv'
   | 'send-follow-up'
   | 'suggest-interview-times'
   | 'confirm-interview-date'
-  | 'add-to-calendar'
-  | 'plan-assessment'
   | 'confirm-deal-breakers'
   | 'clarify-location'
   | 'clarify-compensation'
@@ -87,7 +85,7 @@ export function buildCandidateNotes(input: CandidateNoteInput): CandidateNote[] 
   }
 
   if (has(EventType.SCREENING_ASSESSMENT_REQUEST, EventType.SCREENING_ASSESSMENT_SCHEDULED) && !has(EventType.SCREENING_ASSESSMENT_COMPLETED, EventType.SCREENING_ASSESSMENT_PASSED)) {
-    notes.push({ horizon: 'now', tone: 'warning', title: 'Assessment pending', detail: 'Plan a completion window and submit before the deadline.', action: { id: 'plan-assessment', label: 'Plan time' } });
+    notes.push({ horizon: 'now', tone: 'warning', title: 'Assessment pending', detail: 'Plan a completion window and submit before the deadline.' });
   } else if (has(EventType.SCREENING_ASSESSMENT_COMPLETED) && !has(EventType.SCREENING_ASSESSMENT_PASSED)) {
     notes.push({ horizon: 'now', tone: 'info', title: 'Awaiting assessment result', detail: 'Ask for an update if you hear nothing within a few days.', action: { id: 'send-follow-up', label: 'Ask for update' } });
   }
@@ -145,7 +143,7 @@ function buildInterviewNote(input: CandidateNoteInput, has: (...types: EventType
     const date = new Date(parsed);
     const label = date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
     return date.getTime() >= input.now.getTime()
-      ? { horizon: 'now', tone: 'success', title: 'Interview date', detail: `${label}. Prepare and confirm logistics.`, action: { id: 'add-to-calendar', label: 'Add to calendar' } }
+      ? { horizon: 'now', tone: 'success', title: 'Interview date', detail: `${label}. Prepare and confirm logistics.` }
       : { horizon: 'now', tone: 'danger', title: 'Interview date passed', detail: `${label}. Follow up for feedback or the next step.`, action: { id: 'request-feedback', label: 'Ask for feedback' } };
   }
 

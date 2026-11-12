@@ -7,6 +7,9 @@
         <p>Track progress. Show growth. Earn trust. Milestones that speak louder than words.</p>
       </div>
       <div class="goals-header__actions">
+        <button class="btn btn--outline-white" type="button" (click)="navigateToRoleFit()">
+          Review role fit
+        </button>
         <div class="goals-header__stats">
           <div class="stat-card">
             <span class="stat-value">{{ goals.length }}</span>
@@ -27,7 +30,70 @@
 
   <!-- Body -->
   <div class="goals-body">
+    @if (planDecision === 'accepted') {
+      <section class="accepted-plan-banner" aria-live="polite">
+        <div>
+          <p class="accepted-plan-banner__eyebrow">Role-fit plan accepted</p>
+          <h2>Your improvement queue is active.</h2>
+        </div>
+        <p>{{ planDecisionMessage || 'The next milestones from your role-fit review are ready to work from.' }}</p>
+      </section>
+    }
+
+    <section class="goals-next-actions" aria-label="Next steps in the growth loop">
+      <div class="goals-next-actions__header">
+        <p class="goals-next-actions__eyebrow">Growth loop</p>
+        <h2>Keep the momentum going.</h2>
+      </div>
+      <div class="goals-next-actions__grid">
+        <button type="button" class="goal-next-action" (click)="navigateToChallenges()">
+          <span class="goal-next-action__label">Practice lane</span>
+          <strong>Open challenges</strong>
+          <small>Sharpen the gaps that matter most before you prove them.</small>
+        </button>
+        <button type="button" class="goal-next-action" (click)="navigateToAssessments()">
+          <span class="goal-next-action__label">Verification</span>
+          <strong>Take an assessment</strong>
+          <small>Turn unverified skills into trusted proof that moves your score.</small>
+        </button>
+      </div>
+    </section>
+
     @if (goals.length > 0) {
+      @if (activeQueueGoals.length > 0) {
+        <section class="active-queue">
+          <div class="active-queue__header">
+            <div>
+              <p class="active-queue__eyebrow">Active improvement queue</p>
+              <h2>Work toward the role you want.</h2>
+            </div>
+            <span class="active-queue__badge">{{ activeCount }} active</span>
+          </div>
+          <p class="active-queue__description">
+            These goals are the next actions from your role-fit review. Unverified evidence still contributes zero until it is checked and approved.
+          </p>
+          <div class="active-queue__list">
+            @for (goal of activeQueueGoals; track goal.id) {
+              <div class="queue-goal">
+                <div class="queue-goal__meta">
+                  <span class="queue-goal__category">{{ goal.category }}</span>
+                  <span class="queue-goal__status">{{ goal.status }}</span>
+                </div>
+                <h3>{{ goal.title }}</h3>
+                @if (goal.targetDate) {
+                  <p class="queue-goal__date">Target: {{ goal.targetDate | date:'mediumDate' }}</p>
+                }
+                @if (goal.milestoneCount > 0) {
+                  <div class="queue-goal__progress">
+                    <span>{{ goal.completedMilestoneCount }}/{{ goal.milestoneCount }} milestones</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+
       <div class="goals-toolbar">
         <div class="goals-toolbar__search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="search-icon">

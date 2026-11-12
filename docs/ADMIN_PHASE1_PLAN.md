@@ -419,7 +419,7 @@ The existing admin shell (`AdminComponent`) is already wired with a sidebar card
 
 **Phase dependency:** Phase 2 (US-P8)
 
-**Refinement note:** This story is the content-authoring layer for the growth loop. It must be designed to support both knowledge freshness assessments and skill-verification-backed learning paths, so that the candidate's learning content remains current and tied to verified capability signals.
+**Refinement note:** This story is the content-authoring layer for the growth loop. It must be designed to support both knowledge freshness assessments and skill-verification-backed learning paths, so that the candidate's learning content remains current and tied to verified capability signals. It also depends on the shared AI-generation foundation (`US-AI1`) so challenge, assessment and pathway suggestions are generated from the same governed, auditable service rather than via ad hoc prompt logic in feature-specific code.
 
 ---
 

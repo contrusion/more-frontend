@@ -29,7 +29,7 @@ export const routes: Routes = [
     path: 'interactions',
     loadComponent: () => import('./functional-features/interactions/interactions-layout.component').then(m => m.InteractionsLayoutComponent),
     canActivate: [AuthGuard, InteractionsAccessGuard],
-    data: { breadcrumb: 'Interactions' },
+    data: { breadcrumb: 'Leads' },
     children: [
       {
         path: '',
@@ -197,6 +197,11 @@ export const routes: Routes = [
         path: 'assessments',
         data: { breadcrumb: 'Assessments' },
         loadComponent: () => import('./functional-features/recruitment/candidate/assessments/assessments.component').then(m => m.AssessmentsComponent)
+      },
+      {
+        path: 'pathways',
+        data: { breadcrumb: 'Career Pathways' },
+        loadComponent: () => import('./functional-features/recruitment/candidate/pathway-library/career-pathway-library.component').then(m => m.CareerPathwayLibraryComponent)
       },
       {
         path: 'goals',

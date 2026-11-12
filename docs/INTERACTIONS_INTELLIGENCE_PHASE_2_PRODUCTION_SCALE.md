@@ -102,7 +102,15 @@ Approach:
 - Progressive rendering: snapshot first, detailed rationale second.
 - Graceful fallback UI when intelligence payload fails.
 
-## 3.6 Gmail Push Notifications and Real-Time Email Sync
+## 3.6 Reply Send Strategy and Provider Abstraction
+The production-scale reply flow should remain provider-agnostic. The default v1 approach is to open a prefilled browser or mail-app draft that keeps the reply in the same thread and lets the user review and send from their own mailbox. This avoids granting the platform direct send rights without an explicit consent and security review.
+
+Possible Phase 2 option:
+- A direct in-app Gmail send path may be added later behind a generic `EmailDraftProvider` abstraction after the user explicitly approves a `gmail.compose` or `gmail.send` scope.
+- This path must keep thread-aware subject generation and reply semantics, must not auto-send without confirmation, and must be gated by secure token handling, provider audit logging, and a clear revoke/consent flow.
+- Platform-native actions remain the preferred option for platform-originated conversations where no external mail provider is involved.
+
+## 3.7 Gmail Push Notifications and Real-Time Email Sync
 This capability is the production-scale enhancement for inbox responsiveness: instead of relying on login-time or periodic sync, Gmail emits webhook notifications when the user mailbox changes. This reduces delay, reduces redundant polling, and keeps intelligence fresh without forcing a full mailbox scan on every user action.
 
 ### Overview

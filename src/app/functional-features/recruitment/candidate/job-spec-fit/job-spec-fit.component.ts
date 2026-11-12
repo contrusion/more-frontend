@@ -1,8 +1,31 @@
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
+import { Router } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { FileUploadHandlerEvent, FileUploadModule } from 'primeng/fileupload';
 import { JobSpecAnalysis, JobSpecFit, JobSpecScanReassessment, JobSpecScanSummary } from '../../../interactions/models/job-spec-analysis.model';
 import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-analysis.service';
+import { GoalService } from '../services/goal.service';
+import { CareerGrowthStateService } from '../services/career-growth-state.service';
+import { CreateGoalRequest, GoalCategory } from '../models/goal.model';
+
+interface ComparisonWeakPoint {
+  key: string;
+  requirement: string;
+  suggestedAction: string;
+  occurrenceCount: number;
+  scanLabels: string[];
+}
+
+interface ScanComparisonResult {
+  firstScanId: string;
+  secondScanId: string;
+  firstLabel: string;
+  secondLabel: string;
+  firstFit: JobSpecFit;
+  secondFit: JobSpecFit;
+  recurringWeakPoints: ComparisonWeakPoint[];
+}
 
 @Component({
   selector: 'app-job-spec-fit',
@@ -31,20 +54,51 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
         </div>
       </div>
 
-      @if (scans.length > 0) {
+      @if (isLoading) {
+        <div class="status-block" role="status">Loading your latest job-spec scans…</div>
+      }
+
+      @if (!isLoading && errorMessage) {
+        <div class="status-block error" role="alert">
+          <span>{{ errorMessage }}</span>
+          <button type="button" class="ghost-button" (click)="refresh()">Retry</button>
+        </div>
+      }
+
+      @if (!isLoading && !errorMessage && scans.length > 0) {
         <div class="scan-history">
           <div class="scan-history__top">
             <h4>Recent scans</h4>
-            <div class="scan-legend" aria-label="Scan status legend">
-              <span class="scan-legend__item"><span class="scan-status scan-status--done">Done</span></span>
-              <span class="scan-legend__item"><span class="scan-status scan-status--pending">Pending</span></span>
-              <span class="scan-legend__item"><span class="scan-status scan-status--failed">Failed</span></span>
+            <div class="scan-history__controls">
+              <button
+                type="button"
+                class="scan-action"
+                (click)="compareSelectedScans()"
+                [disabled]="!canCompareSelectedScans() || isComparing"
+              >
+                {{ isComparing ? 'Comparing…' : 'Compare selected scans' }}
+              </button>
+              <button
+                type="button"
+                class="scan-action"
+                (click)="clearScanSelection()"
+                [disabled]="selectedScanIds.size === 0"
+              >
+                Clear selection
+              </button>
+              <div class="scan-legend" aria-label="Scan status legend">
+                <span class="scan-legend__item"><span class="scan-status scan-status--done">Done</span></span>
+                <span class="scan-legend__item"><span class="scan-status scan-status--pending">Pending</span></span>
+                <span class="scan-legend__item"><span class="scan-status scan-status--failed">Failed</span></span>
+              </div>
             </div>
           </div>
+          <p class="scan-selection-hint" role="status">{{ getScanSelectionHint() }}</p>
           <div class="scan-history__table-wrap">
             <table class="scan-history__table" aria-label="Recent job-spec scans">
               <thead>
                 <tr>
+                  <th scope="col">Compare</th>
                   <th scope="col">Scope</th>
                   <th scope="col">Status</th>
                   <th scope="col">Updated</th>
@@ -54,6 +108,16 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
               <tbody>
                 @for (scan of scans; track trackScan($index, scan)) {
                   <tr>
+                    <td>
+                      <input
+                        type="checkbox"
+                        class="scan-compare-checkbox"
+                        [checked]="isScanSelected(scan.id)"
+                        [disabled]="scan.status !== 'DONE' || (!isScanSelected(scan.id) && selectedScanIds.size >= 2)"
+                        (change)="onScanSelectionChange(scan.id, $event)"
+                        [attr.aria-label]="'Select scan ' + scan.id + ' for comparison'"
+                      />
+                    </td>
                     <td>
                       <div class="scope-cell">
                         <span class="scope-chip" [class.scope-chip--interaction]="scan.scopeType === 'INTERACTION'" [class.scope-chip--standalone]="scan.scopeType !== 'INTERACTION'">
@@ -93,6 +157,58 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
             <div class="status-block error" role="alert">{{ reviewErrorMessage }}</div>
           }
 
+          @if (comparisonErrorMessage) {
+            <div class="status-block error" role="alert">{{ comparisonErrorMessage }}</div>
+          }
+
+          @if (comparisonResult) {
+            <section class="scan-comparison" aria-label="Role fit comparison">
+              <div class="scan-comparison__header">
+                <h5>Role target comparison</h5>
+                <span>{{ comparisonResult.firstLabel }} vs {{ comparisonResult.secondLabel }}</span>
+              </div>
+              <div class="scan-comparison__metrics">
+                <div class="scan-comparison__metric-card">
+                  <strong>{{ comparisonResult.firstLabel }}</strong>
+                  <span>Strong {{ comparisonResult.firstFit.verdict.strong }}</span>
+                  <span>Missing {{ comparisonResult.firstFit.verdict.missing }}</span>
+                </div>
+                <div class="scan-comparison__metric-card">
+                  <strong>{{ comparisonResult.secondLabel }}</strong>
+                  <span>Strong {{ comparisonResult.secondFit.verdict.strong }}</span>
+                  <span>Missing {{ comparisonResult.secondFit.verdict.missing }}</span>
+                </div>
+              </div>
+
+              <div class="scan-comparison__focus">
+                <h6>Recurring weak points</h6>
+                @if (comparisonResult.recurringWeakPoints.length === 0) {
+                  <p>No recurring weak points across the selected scans.</p>
+                } @else {
+                  <ul>
+                    @for (item of comparisonResult.recurringWeakPoints; track item.key) {
+                      <li>
+                        <div>
+                          <strong>{{ item.requirement }}</strong>
+                          <p>{{ item.suggestedAction }}</p>
+                          <small>Found in {{ item.occurrenceCount }} scans: {{ item.scanLabels.join(', ') }}</small>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                  <button
+                    type="button"
+                    class="primary-button"
+                    (click)="acceptComparisonGrowthPlan()"
+                    [disabled]="isSavingGrowthPlan"
+                  >
+                    {{ isSavingGrowthPlan ? 'Creating plan…' : 'Create focus plan from recurring gaps' }}
+                  </button>
+                }
+              </div>
+            </section>
+          }
+
           @if (reviewingScanId && reviewedFit) {
             <div class="scan-review" role="region" aria-label="Scan fit review">
               <div class="scan-review__header">
@@ -121,8 +237,40 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
                   }
                 </ul>
               }
+
+              <div class="growth-plan" aria-live="polite">
+                @if (planDecision === 'accepted') {
+                  <div class="status-block status-block--success">
+                    {{ planDecisionMessage || 'Growth plan accepted. Your active Goals queue has been created and the next milestones are ready to work through.' }}
+                  </div>
+                } @else if (planDecision === 'declined') {
+                  <div class="status-block status-block--info">
+                    {{ planDecisionMessage || 'Growth plan declined. The fit review remains available for later, and no active improvement queue was forced onto your profile.' }}
+                  </div>
+                } @else {
+                  <div class="growth-plan__summary">
+                    <p>Turn the top gaps into an active improvement queue and start the next role-growth plan.</p>
+                    <div class="growth-plan__actions">
+                      <button type="button" class="primary-button" (click)="acceptGrowthPlan()" [disabled]="isSavingGrowthPlan">
+                        {{ isSavingGrowthPlan ? 'Creating plan…' : 'Accept growth plan' }}
+                      </button>
+                      <button type="button" class="ghost-button" (click)="declineGrowthPlan()">Decline plan</button>
+                    </div>
+                  </div>
+                }
+              </div>
             </div>
           }
+        </div>
+      } @else if (!isLoading && !errorMessage) {
+        <div class="empty-state" aria-live="polite">
+          <h4>No scans yet</h4>
+          <p>Upload your first job spec to start role-fit tracking and recurring weak-point comparisons.</p>
+          <ul>
+            <li>Upload a PDF, DOCX, or TXT job spec.</li>
+            <li>Review fit and reassess as your Living CV improves.</li>
+            <li>Compare two scans to rank recurring weak points and create a focused plan.</li>
+          </ul>
         </div>
       }
     </section>
@@ -248,6 +396,11 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
 
       .status-block {
         color: var(--color-text-secondary);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        flex-wrap: wrap;
       }
 
       .status-block.error {
@@ -262,9 +415,55 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
         background: color-mix(in srgb, var(--color-info-bg) 58%, var(--color-surface));
       }
 
+      .status-block--success {
+        border-color: color-mix(in srgb, var(--color-success-text) 24%, var(--color-border-subtle));
+        color: var(--color-success-text);
+        background: color-mix(in srgb, var(--color-success-bg) 58%, var(--color-surface));
+      }
+
+      .growth-plan {
+        margin-top: 0.9rem;
+        padding-top: 0.8rem;
+        border-top: 1px solid var(--color-border-subtle);
+      }
+
+      .growth-plan__summary {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      .growth-plan__summary p {
+        margin: 0;
+        color: var(--color-text-secondary);
+      }
+
+      .growth-plan__actions {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        flex-wrap: wrap;
+      }
+
       .empty-state {
         text-align: center;
         color: var(--color-text-secondary);
+      }
+
+      .empty-state h4 {
+        margin: 0 0 0.4rem;
+        color: var(--color-text-primary);
+        font-size: 0.95rem;
+      }
+
+      .empty-state ul {
+        margin: 0.65rem auto 0;
+        padding-left: 1rem;
+        max-width: 32rem;
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
       }
 
       .scan-history {
@@ -281,10 +480,23 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
         flex-wrap: wrap;
       }
 
+      .scan-history__controls {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+      }
+
       .scan-history h4 {
         margin: 0;
         font-size: 0.95rem;
         color: var(--color-text-primary);
+      }
+
+      .scan-selection-hint {
+        margin: 0;
+        color: var(--color-text-muted);
+        font-size: 0.8rem;
       }
 
       .scan-history__table-wrap {
@@ -398,6 +610,12 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
         flex-wrap: wrap;
       }
 
+      .scan-compare-checkbox {
+        width: 1rem;
+        height: 1rem;
+        accent-color: var(--color-accent);
+      }
+
       .scan-action {
         border: 1px solid var(--color-border-subtle);
         border-radius: 999px;
@@ -427,6 +645,90 @@ import { JobSpecAnalysisService } from '../../../interactions/services/job-spec-
         border-radius: 12px;
         padding: 0.85rem;
         box-shadow: var(--elevation-soft);
+      }
+
+      .scan-comparison {
+        margin-top: 0.8rem;
+        background: var(--color-surface);
+        border: 1px solid var(--color-border-subtle);
+        border-radius: 12px;
+        padding: 0.85rem;
+        box-shadow: var(--elevation-soft);
+        display: flex;
+        flex-direction: column;
+        gap: 0.8rem;
+      }
+
+      .scan-comparison__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+      }
+
+      .scan-comparison__header h5 {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--color-text-primary);
+      }
+
+      .scan-comparison__header span {
+        color: var(--color-text-muted);
+        font-size: 0.78rem;
+      }
+
+      .scan-comparison__metrics {
+        display: grid;
+        gap: 0.6rem;
+        grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      }
+
+      .scan-comparison__metric-card {
+        border: 1px solid var(--color-border-subtle);
+        border-radius: 10px;
+        padding: 0.65rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.2rem;
+        color: var(--color-text-secondary);
+      }
+
+      .scan-comparison__metric-card strong {
+        color: var(--color-text-primary);
+      }
+
+      .scan-comparison__focus {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+
+      .scan-comparison__focus h6 {
+        margin: 0;
+        color: var(--color-text-primary);
+        font-size: 0.86rem;
+      }
+
+      .scan-comparison__focus p {
+        margin: 0;
+        color: var(--color-text-secondary);
+      }
+
+      .scan-comparison__focus ul {
+        margin: 0;
+        padding-left: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+
+      .scan-comparison__focus li {
+        color: var(--color-text-secondary);
+      }
+
+      .scan-comparison__focus small {
+        color: var(--color-text-muted);
       }
 
       .scan-review__header {
@@ -506,17 +808,35 @@ export class JobSpecFitComponent implements OnInit {
   reviewingScanId: string | null = null;
   reviewedFit: JobSpecFit | null = null;
   reviewAssessedAt: string | null = null;
+  comparisonResult: ScanComparisonResult | null = null;
+  comparisonErrorMessage = '';
+  isComparing = false;
+  planDecision: 'accepted' | 'declined' | null = null;
+  planDecisionMessage = '';
+  isSavingGrowthPlan = false;
+  readonly selectedScanIds = new Set<string>();
 
-  constructor(private readonly jobSpecAnalysisService: JobSpecAnalysisService) {}
+  constructor(
+    private readonly jobSpecAnalysisService: JobSpecAnalysisService,
+    private readonly goalService: GoalService,
+    private readonly careerGrowthStateService: CareerGrowthStateService,
+    private readonly router: Router,
+  ) {}
 
   ngOnInit(): void {
+    this.restorePlanDecisionState();
     this.refresh();
+  }
+
+  get hasClosedPlanDecision(): boolean {
+    return this.planDecision === 'accepted' || this.planDecision === 'declined';
   }
 
   refresh(): void {
     this.isLoading = true;
     this.errorMessage = '';
     this.reviewErrorMessage = '';
+    this.comparisonErrorMessage = '';
     this.reassessmentSummary = '';
     this.loadScans();
     this.jobSpecAnalysisService.getCurrentForCandidate().subscribe({
@@ -548,6 +868,7 @@ export class JobSpecFitComponent implements OnInit {
     this.isUploading = true;
     this.errorMessage = '';
     this.reviewErrorMessage = '';
+    this.comparisonErrorMessage = '';
     this.reassessmentSummary = '';
 
     this.jobSpecAnalysisService.uploadForCandidate(file).subscribe({
@@ -585,7 +906,10 @@ export class JobSpecFitComponent implements OnInit {
     }
 
     this.reviewErrorMessage = '';
+    this.comparisonErrorMessage = '';
     this.isReviewLoading = true;
+    this.planDecision = null;
+    this.planDecisionMessage = '';
 
     this.jobSpecAnalysisService.getFitForCandidateScan(scan.id).subscribe({
       next: snapshot => {
@@ -608,6 +932,7 @@ export class JobSpecFitComponent implements OnInit {
 
     this.isReassessingScanId = scan.id;
     this.errorMessage = '';
+    this.comparisonErrorMessage = '';
 
     this.jobSpecAnalysisService.reassessCandidateScan(scan.id).subscribe({
       next: response => {
@@ -628,6 +953,7 @@ export class JobSpecFitComponent implements OnInit {
 
     this.isDeletingScanId = scan.id;
     this.errorMessage = '';
+    this.comparisonErrorMessage = '';
 
     this.jobSpecAnalysisService.deleteCandidateScan(scan.id).subscribe({
       next: () => {
@@ -657,11 +983,243 @@ export class JobSpecFitComponent implements OnInit {
     return scan.scopeType === 'CANDIDATE';
   }
 
+  acceptGrowthPlan(): void {
+    if (!this.reviewedFit || this.isSavingGrowthPlan || this.planDecision === 'accepted') {
+      return;
+    }
+
+    const goals = this.buildGrowthPlanGoals(this.reviewedFit);
+    this.isSavingGrowthPlan = true;
+    this.reviewErrorMessage = '';
+    this.planDecision = null;
+    this.planDecisionMessage = '';
+
+    forkJoin(goals.map(goal => this.goalService.createGoal(goal))).subscribe({
+      next: () => {
+        this.isSavingGrowthPlan = false;
+        this.setPlanDecision('accepted', 'Growth plan accepted. Your active improvement queue is ready in Goals.');
+        void this.router.navigate(['/career-development/goals']);
+      },
+      error: () => {
+        this.isSavingGrowthPlan = false;
+        this.reviewErrorMessage = 'The growth plan could not be saved. Please try again.';
+      }
+    });
+  }
+
+  declineGrowthPlan(): void {
+    if (this.planDecision === 'declined') {
+      return;
+    }
+    this.setPlanDecision('declined', 'Growth plan declined. The fit review stays available for later, and no active queue was forced onto your profile.');
+  }
+
+  toggleScanSelection(scanId: string, checked: boolean): void {
+    if (checked) {
+      if (this.selectedScanIds.size >= 2 && !this.selectedScanIds.has(scanId)) {
+        return;
+      }
+      this.selectedScanIds.add(scanId);
+    } else {
+      this.selectedScanIds.delete(scanId);
+    }
+
+    this.comparisonErrorMessage = '';
+    if (this.selectedScanIds.size < 2) {
+      this.comparisonResult = null;
+    }
+  }
+
+  onScanSelectionChange(scanId: string, event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    this.toggleScanSelection(scanId, target?.checked === true);
+  }
+
+  isScanSelected(scanId: string): boolean {
+    return this.selectedScanIds.has(scanId);
+  }
+
+  canCompareSelectedScans(): boolean {
+    return this.selectedScanIds.size === 2;
+  }
+
+  clearScanSelection(): void {
+    this.selectedScanIds.clear();
+    this.comparisonResult = null;
+    this.comparisonErrorMessage = '';
+  }
+
+  getScanSelectionHint(): string {
+    const selectedCount = this.selectedScanIds.size;
+    if (selectedCount === 0) {
+      return 'Select two completed scans to compare recurring weak points.';
+    }
+
+    if (selectedCount === 1) {
+      return 'Select one more completed scan to enable comparison.';
+    }
+
+    return 'Two scans selected. Run comparison to rank recurring weak points.';
+  }
+
+  compareSelectedScans(): void {
+    if (!this.canCompareSelectedScans()) {
+      return;
+    }
+
+    const [firstScanId, secondScanId] = [...this.selectedScanIds];
+    this.isComparing = true;
+    this.comparisonErrorMessage = '';
+    this.reviewErrorMessage = '';
+
+    forkJoin([
+      this.jobSpecAnalysisService.getFitForCandidateScan(firstScanId),
+      this.jobSpecAnalysisService.getFitForCandidateScan(secondScanId),
+    ]).subscribe({
+      next: ([first, second]) => {
+        this.isComparing = false;
+        this.comparisonResult = this.buildComparisonResult(firstScanId, secondScanId, first.fit, second.fit);
+      },
+      error: () => {
+        this.isComparing = false;
+        this.comparisonErrorMessage = 'Could not compare the selected scans. Please try again.';
+      }
+    });
+  }
+
+  acceptComparisonGrowthPlan(): void {
+    if (!this.comparisonResult || this.comparisonResult.recurringWeakPoints.length === 0 || this.isSavingGrowthPlan) {
+      return;
+    }
+
+    const goals = this.comparisonResult.recurringWeakPoints.slice(0, 3).map((item, index) => ({
+      title: item.requirement.length > 40 ? `Strengthen ${item.requirement}` : `Strengthen ${item.requirement} gap`,
+      description: item.suggestedAction,
+      category: GoalCategory.SKILL,
+      targetDate: this.nextTargetDate(index),
+      isPublic: false,
+    } satisfies CreateGoalRequest));
+
+    this.isSavingGrowthPlan = true;
+    this.comparisonErrorMessage = '';
+
+    forkJoin(goals.map(goal => this.goalService.createGoal(goal))).subscribe({
+      next: () => {
+        this.isSavingGrowthPlan = false;
+        this.setPlanDecision('accepted', 'Comparison plan accepted. Your recurring weak points are now in your active Goals queue.');
+        void this.router.navigate(['/career-development/goals']);
+      },
+      error: () => {
+        this.isSavingGrowthPlan = false;
+        this.comparisonErrorMessage = 'The comparison plan could not be saved. Please try again.';
+      }
+    });
+  }
+
+  private restorePlanDecisionState(): void {
+    this.careerGrowthStateService.getPlanDecisionFromServer().subscribe({
+      next: (decision) => {
+        if (!decision) {
+          const storedDecision = this.careerGrowthStateService.getPlanDecision();
+          if (!storedDecision) {
+            return;
+          }
+          this.planDecision = storedDecision;
+          this.planDecisionMessage = this.careerGrowthStateService.getDecisionMessage(storedDecision);
+          return;
+        }
+
+        this.planDecision = decision;
+        this.planDecisionMessage = this.careerGrowthStateService.getDecisionMessage(decision);
+      },
+      error: () => {
+        const storedDecision = this.careerGrowthStateService.getPlanDecision();
+        if (!storedDecision) {
+          return;
+        }
+
+        this.planDecision = storedDecision;
+        this.planDecisionMessage = this.careerGrowthStateService.getDecisionMessage(storedDecision);
+      }
+    });
+  }
+
+  private setPlanDecision(decision: 'accepted' | 'declined', message: string): void {
+    this.planDecision = decision;
+    this.planDecisionMessage = message;
+    this.careerGrowthStateService.setPlanDecision(decision, message);
+  }
+
+  private buildGrowthPlanGoals(fit: JobSpecFit): CreateGoalRequest[] {
+    const gaps = fit.gaps.length > 0 ? fit.gaps.slice(0, 3) : [{ requirement: 'Target-role readiness', explanation: fit.verdict.summary, suggestedAction: 'Build a role-focused improvement plan.' }];
+
+    return gaps.map((gap, index) => ({
+      title: gap.requirement.length > 40 ? `Strengthen ${gap.requirement}` : `Strengthen ${gap.requirement} gap`,
+      description: gap.explanation || gap.suggestedAction,
+      category: GoalCategory.SKILL,
+      targetDate: this.nextTargetDate(index),
+      isPublic: false,
+    }));
+  }
+
+  private nextTargetDate(weeksAhead: number): string {
+    const date = new Date();
+    date.setDate(date.getDate() + 21 + (weeksAhead * 14));
+    return date.toISOString().slice(0, 10);
+  }
+
   private applyReassessment(scan: JobSpecScanSummary, response: JobSpecScanReassessment): void {
     this.reviewingScanId = scan.id;
     this.reviewedFit = response.current;
     this.reviewAssessedAt = response.assessedAt;
+    this.planDecision = null;
+    this.planDecisionMessage = '';
     this.reassessmentSummary = this.buildReassessmentSummary(response.previous, response.current);
+  }
+
+  private buildComparisonResult(firstScanId: string, secondScanId: string, firstFit: JobSpecFit, secondFit: JobSpecFit): ScanComparisonResult {
+    const firstLabel = this.getScanLabel(firstScanId);
+    const secondLabel = this.getScanLabel(secondScanId);
+    const weakPointMap = new Map<string, ComparisonWeakPoint>();
+
+    const registerGaps = (gaps: JobSpecFit['gaps'], label: string): void => {
+      gaps.forEach(gap => {
+        const key = this.normalizeRequirement(gap.requirement);
+        const existing = weakPointMap.get(key);
+        if (!existing) {
+          weakPointMap.set(key, {
+            key,
+            requirement: gap.requirement,
+            suggestedAction: gap.suggestedAction,
+            occurrenceCount: 1,
+            scanLabels: [label],
+          });
+          return;
+        }
+
+        existing.occurrenceCount += 1;
+        if (!existing.scanLabels.includes(label)) {
+          existing.scanLabels.push(label);
+        }
+      });
+    };
+
+    registerGaps(firstFit.gaps, firstLabel);
+    registerGaps(secondFit.gaps, secondLabel);
+
+    const recurringWeakPoints = [...weakPointMap.values()]
+      .filter(item => item.scanLabels.length > 1)
+      .sort((a, b) => b.occurrenceCount - a.occurrenceCount || a.requirement.localeCompare(b.requirement));
+
+    return {
+      firstScanId,
+      secondScanId,
+      firstLabel,
+      secondLabel,
+      firstFit,
+      secondFit,
+      recurringWeakPoints,
+    };
   }
 
   private buildReassessmentSummary(previous: JobSpecFit | null, current: JobSpecFit): string {
@@ -691,11 +1249,33 @@ export class JobSpecFitComponent implements OnInit {
     this.jobSpecAnalysisService.getScansForCandidate().subscribe({
       next: scans => {
         this.scans = scans;
+        const validScanIds = new Set(scans.map(scan => scan.id));
+        [...this.selectedScanIds].forEach(scanId => {
+          if (!validScanIds.has(scanId)) {
+            this.selectedScanIds.delete(scanId);
+          }
+        });
       },
       error: () => {
         this.scans = [];
+        this.selectedScanIds.clear();
       }
     });
+  }
+
+  private getScanLabel(scanId: string): string {
+    const scan = this.scans.find(item => item.id === scanId);
+    if (!scan) {
+      return 'Scan';
+    }
+
+    const scope = this.scopeLabel(scan);
+    const datePart = new Date(scan.updatedAt).toLocaleDateString();
+    return `${scope} ${datePart}`;
+  }
+
+  private normalizeRequirement(requirement: string): string {
+    return requirement.trim().toLowerCase();
   }
 
   trackScan(index: number, scan: JobSpecScanSummary): string {

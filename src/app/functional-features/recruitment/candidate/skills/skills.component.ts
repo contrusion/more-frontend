@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { CandidateSkillService } from '../services/candidate-skill.service';
 import { CandidateSkill, UpdateSkillRequest, ProficiencyLevel } from '../models/goal.model';
@@ -37,7 +38,7 @@ export class SkillsComponent implements OnInit, OnDestroy {
     { value: 'EXPERT', label: 'Expert' }
   ];
 
-  constructor(private service: CandidateSkillService) {}
+  constructor(private service: CandidateSkillService, private router: Router) {}
 
   ngOnInit(): void { this.load(); }
   ngOnDestroy(): void { this.destroy$.next(); this.destroy$.complete(); }
@@ -85,5 +86,16 @@ export class SkillsComponent implements OnInit, OnDestroy {
 
   getProficiencyLabel(level: ProficiencyLevel): string {
     return this.proficiencyLevels.find(p => p.value === level)?.label ?? level;
+  }
+
+  verifySkill(skill: CandidateSkill): void {
+    this.router.navigate(['/career-development/assessments'], {
+      queryParams: {
+        userSkillId: skill.id,
+        skillId: skill.skillId,
+        skillName: skill.skillName,
+        verificationMode: 'skill'
+      }
+    });
   }
 }

@@ -9,6 +9,7 @@ describe('OpportunityFeedComponent', () => {
   let component: OpportunityFeedComponent;
   let fixture: ComponentFixture<OpportunityFeedComponent>;
   let opportunityService: jasmine.SpyObj<OpportunityService>;
+  let router: jasmine.SpyObj<Router>;
 
   const baseJob: JobFeedItem = {
     id: 'job-123',
@@ -31,12 +32,13 @@ describe('OpportunityFeedComponent', () => {
     opportunityService.getFeed.and.returnValue(of([baseJob]));
     opportunityService.apply.and.returnValue(of({} as any));
     opportunityService.withdraw.and.returnValue(of({} as any));
+    router = jasmine.createSpyObj<Router>('Router', ['navigate']);
 
     await TestBed.configureTestingModule({
       imports: [OpportunityFeedComponent],
       providers: [
         { provide: OpportunityService, useValue: opportunityService },
-        { provide: Router, useValue: { navigate: jasmine.createSpy('navigate') } },
+        { provide: Router, useValue: router },
       ],
     }).compileComponents();
 
@@ -64,5 +66,13 @@ describe('OpportunityFeedComponent', () => {
     expect(component.isReadyToApply(withdrawnJob)).toBeTrue();
     expect(component.isReadyToApply(rejectedJob)).toBeFalse();
     expect(component.isRejected(rejectedJob)).toBeTrue();
+  });
+
+  it('should route below-threshold candidates to the role-fit assessment instead of forcing a growth queue', () => {
+    const belowThresholdJob = { ...baseJob, matchScore: 65, matchThreshold: 80 };
+
+    component.activateCareerPathway(belowThresholdJob);
+
+    expect(router.navigate).toHaveBeenCalledWith(['/jobs/job-spec-fit']);
   });
 });

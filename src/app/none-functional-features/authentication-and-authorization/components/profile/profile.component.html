@@ -125,6 +125,34 @@
                 }
               </mat-select>
             </mat-form-field>
+
+            <div class="drawer-grid drawer-grid--two-up">
+              <mat-form-field appearance="outline">
+                <mat-label>Preferred location</mat-label>
+                <input matInput formControlName="preferredLocation" placeholder="Cape Town, Remote, etc." />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Work mode</mat-label>
+                <mat-select formControlName="workMode">
+                  @for (option of workModeOptions; track option.value) {
+                    <mat-option [value]="option.value">{{ option.label }}</mat-option>
+                  }
+                </mat-select>
+              </mat-form-field>
+            </div>
+
+            <div class="drawer-grid drawer-grid--two-up">
+              <mat-form-field appearance="outline">
+                <mat-label>Minimum salary</mat-label>
+                <input matInput type="number" min="0" formControlName="salaryMinimum" placeholder="450000" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Maximum salary</mat-label>
+                <input matInput type="number" min="0" formControlName="salaryMaximum" placeholder="750000" />
+              </mat-form-field>
+            </div>
           </p-fieldset>
         }
 
@@ -310,9 +338,30 @@
         </p-fieldset>
 
         <p-fieldset legend="Preferences" styleClass="content-card profile-fieldset">
-          <p class="preference-copy">
-            Your current persona and visibility signals are shown here for quick review. Use the profile drawer when you want to update them in one pass.
-          </p>
+          <div class="detail-grid">
+            <div>
+              <dt>Preferred location</dt>
+              <dd [class.missing-value]="isFallbackValue(profileForm.controls.preferredLocation.value || '')">
+                {{ profileForm.controls.preferredLocation.value || 'Not provided' }}
+              </dd>
+            </div>
+            <div>
+              <dt>Work mode</dt>
+              <dd [class.missing-value]="isFallbackValue(profileForm.controls.workMode.value || '')">
+                {{ profileForm.controls.workMode.value || 'Not provided' }}
+              </dd>
+            </div>
+            <div>
+              <dt>Salary range</dt>
+              <dd [class.missing-value]="!profileForm.controls.salaryMinimum.value && !profileForm.controls.salaryMaximum.value">
+                {{
+                  profileForm.controls.salaryMinimum.value || profileForm.controls.salaryMaximum.value
+                    ? (profileForm.controls.salaryMinimum.value ? 'R ' + profileForm.controls.salaryMinimum.value.toLocaleString() : 'Up to') + ' - ' + (profileForm.controls.salaryMaximum.value ? 'R ' + profileForm.controls.salaryMaximum.value.toLocaleString() : 'No max set')
+                    : 'Not provided'
+                }}
+              </dd>
+            </div>
+          </div>
         </p-fieldset>
       </main>
     </div>

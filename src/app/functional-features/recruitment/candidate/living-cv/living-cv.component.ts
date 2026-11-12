@@ -185,6 +185,17 @@ export class LivingCvComponent implements OnInit {
     return labels[category] ?? category;
   }
 
+  verifySkill(skill: CandidateSkill): void {
+    this.router.navigate(['/career-development/assessments'], {
+      queryParams: {
+        userSkillId: skill.id,
+        skillId: skill.skillId,
+        skillName: skill.skillName,
+        verificationMode: 'skill'
+      }
+    });
+  }
+
   goalsByStatus(status: GoalStatus): LivingCvGoal[] {
     return this.cv()?.goals.filter(g => g.status === status) ?? [];
   }
@@ -459,7 +470,7 @@ export class LivingCvComponent implements OnInit {
       actions.push({ text: `${expired.length} certification${expired.length > 1 ? 's have' : ' has'} expired`, href: '#cv-certs', severity: 'danger' });
 
     if (!cv.profile.biography)
-      actions.push({ text: 'Add a biography to boost profile strength', href: '/personal-development/profile', severity: 'info' });
+      actions.push({ text: 'Add a biography to boost profile strength', href: '/profile', severity: 'info' });
 
     return actions;
   }

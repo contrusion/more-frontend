@@ -81,6 +81,7 @@ Default severity assignment:
 - [ ] **Interaction classification fallback path is verified**
   - If ML classification is unavailable or times out, deterministic fallback behavior is applied
   - Fallback behavior is observable in logs and dashboards
+  - Persisted interaction events, ML classification audit entries, and ML review-queue entries now store classification prompt metadata (`prompt_version`, `prompt_persona`) so production triage can tie each decision to the exact taxonomy snapshot/persona that produced it
 
 #### Market Readiness
 - [ ] **Score freshness and recalc triggers are explicit**
@@ -95,10 +96,28 @@ Default severity assignment:
   - No app-wide polling side effects from readiness pages
   - Refresh behavior follows the approved strategy and cost guardrails
 
+- [ ] **AI generation foundation is reusable and governed**
+  - The shared growth-content generation layer is implemented as a single provider-backed service instead of ad hoc feature prompts
+  - Structured responses are validated and logged; invalid output falls back deterministically
+  - Candidate guidance, challenge suggestions, pathway sequencing, assessment generation, and outbound email replies all reuse the same contract so the model is not the source of truth for curriculum content
+  - Outbound-email generation now includes the reviewable subject/body contract plus `reviewRequired` guardrails so draft guidance is grounded, safe, and clearly marked before sending
+  - First downstream integration is active: candidate growth-plan decision guidance now consumes the shared career-pathway generation contract when a manual message is not provided, with deterministic fallback text
+  - Market-readiness breakdown now consumes shared generation for role-fit summary and weak-point explanation responses, with deterministic fallback text when generation output is unavailable
+  - Career-pathway generation now follows the confirmed template-library model: private candidate pathway -> promoted reusable template -> public library with subscribe/unsubscribe behavior, plus deterministic fallback when generation is unavailable or malformed
+  - Admin moderation is implemented for the reusable template library: the pathway-template service exposes review/fetch and status-visibility toggles, allowing MO_ADMIN users to review all templates and activate, deactivate, or hide them before they appear in the public library
+  - Market-readiness UI explicitly labels whether guidance is generated live or rendered from deterministic fallback content to preserve trust and reviewability
+  - Admin-owned content remains reviewable and publishable; AI-generated advice is explainable and versioned
+  - Generation prompt templates persist across restarts through the durable registry layer so published templates and version history survive service restarts instead of resetting to in-memory defaults
+  - Shared ML generation service status: the reusable `LocalLlamaGenerationService` contract is implemented and validated against structured JSON payloads, benchmark quality checks, deterministic fallback behavior, and outbound-email subject/body review gating; benchmark validation is now captured in a reusable evaluation harness before downstream feature integration
+
 #### Living CV
 - [ ] **Profile save flows are concurrency-safe**
   - Concurrent edits (multi-tab or multi-device) do not silently overwrite newer data
   - Conflict handling or last-write policy is explicit and tested
+
+- [x] **Profile preference contract is exposed and persisted**
+  - Candidate profile read/update requests include preferred location, work mode, and salary range from the Applicant record
+  - The value object matcher and profile API now use the same underlying profile fields, keeping profile preferences scoped to the candidate profile layer rather than mixed into living-CV evidence or settings
 
 - [ ] **Section completeness and validation are consistent**
   - Required-field rules are consistent between frontend validation and backend validation
@@ -128,11 +147,20 @@ Use this table to capture owner and proof for non-security feature readiness che
 |---|---|---|---|
 | Interactions sync idempotency and dedup behavior | Frontend platform + backend interactions | Link to integration test run, retry test evidence, and data integrity report | Not Started |
 | Manual job-spec upload security, privacy, ownership, and analysis recovery | Backend interactions + candidate experience + security/platform | Link to authorization/IDOR tests, malformed and oversized-file/parser-limit tests, malware-scanning decision or risk acceptance, deployment temp-storage review, privacy/redaction/grounding tests, and upload/polling UI test run | In Progress |
-| Candidate job-spec comparison outside interactions (dedicated Jobs page with Living CV entry link) | Frontend candidate experience + backend fit services | Link to Job Spec Fit page upload flow, scan history/status handling, scan-id review/reassess behavior, latest reassessment snapshot persistence, standalone-only deletion behavior, Living CV entry-link behavior, and profile-fit comparison evidence | In Progress |
+| Candidate job-spec comparison outside interactions (dedicated Jobs page with Living CV entry link) | Frontend candidate experience + backend fit services | Job Spec Fit upload/scan history/reassess and comparison flow evidence is implemented in focused specs: `job-spec-fit.component.spec.ts`, `interactions.component.spec.ts`, `interactions-nav.spec.ts`, and `home.component.spec.ts`; latest focused headless run passed with `TOTAL: 70 SUCCESS` using `npx ng test --watch=false --progress=false --browsers=ChromeHeadless` plus include filters for those four specs. | In Progress |
+| Take note candidate reply draft flow (US-I13 slice: dispatcher + review/edit + mailto/copy fallback) | Frontend interactions candidate experience | Implemented in `interactions.component.ts`/`.html` with adapter service `note-action-client.service.ts`; spec coverage added in `interactions.component.spec.ts` for dispatch, supported/unsupported action routing, and copy-draft fallback. | Complete |
+| Structured outbound-email generation contract (US-ML17) | Backend ML + frontend interactions | `MlGenerationResult` now carries reviewable `subject`/`body` fields, outbound-email prompt rules require safe professional email output, and the parser rejects invalid payloads with deterministic fallback while keeping `reviewRequired` enforcement. Validation: focused backend ML test passed (`TOTAL: 6 SUCCESS` in `LocalLlamaGenerationServiceTest`). | Complete |
+| Career-pathway template governance and public library moderation (US-ML16) | Backend market-readiness + candidate experience + admin governance | The public candidate library is live at `/career-development/pathways`, the template subscription toggle is wired to the real API contract (`PATCH /api/pathway-library/templates/{id}/subscription?subscribed=true`), and the admin moderation APIs remain in place for status/visibility controls. Focused frontend verification passed in the Angular service spec, and the backend template service test suite remains green. | Complete |
+| Recruiter job-spec upload to draft job ad form (US-P13) | Frontend recruiter experience + backend job-spec analysis | Implemented in `job-ad-form.component.ts`/`.html` and `job-ad.service.ts`, with the recruiter endpoint in `JobAdvertisementController` using the existing `JobSpecDocumentParser`, `JobSpecGroundingService`, and extraction pipeline. The draft is reviewable/editable before save; browser-run release verification remains pending because the local npm task is currently blocked by the PowerShell execution policy in this environment. | In Progress |
+| Take note candidate calendar flow (US-I14 slice: `.ics` event generation for interview and assessment slots) | Frontend interactions candidate experience | Deferred from the current v1 scope. The current implementation keeps the flow to user-owned reply drafting and does not add calendar generation or assessment-slot prompts. Any future calendar capability must be behind explicit consent and a provider/security review. | Not Started |
 | Admin-managed extraction prompts, categories, and publish/restart behavior | Backend ML + admin experience + operations | Link to role-authorization, configuration validation/publish, schema/grounding parity, and admin UI test evidence | In Progress |
 | Interactions timeline resilience on partial data | Frontend feature team (Interactions) | Link to UI regression report and partial-data test evidence | Not Started |
 | Interactions ML fallback behavior | Backend outreach/ML + frontend interactions | Link to fallback-path test results and observability screenshots | Not Started |
-| Market Readiness score freshness and recalc triggers | Frontend candidate experience + backend scoring | Link to functional tests and last-updated field verification evidence | Not Started |
+| Market Readiness score freshness and recalc triggers | Frontend candidate experience + backend scoring | Link to functional tests and last-updated field verification evidence | In Progress |
+| Candidate skill verification CTA and verified-only scoring gate | Frontend candidate experience + backend scoring | Link to verify-route test, API verification contract, and verified-skill score regression evidence | In Progress |
+| Applicant growth-loop bridge: goals queue → practice lane → verification | Frontend candidate experience + market-readiness scoring | Link to active-queue CTA, challenges route, and assessment route evidence | Complete |
+| Applicant challenge nudge and challenge-to-tier loop | Frontend candidate experience + market-readiness scoring | Link to applicant home CTA, available challenge list, and points-to-next-tier integration evidence | Complete |
+| Candidate home welcome summary (US-I19) with non-blocking career-state signals | Frontend candidate experience | Link to Home panel role-gating tests, loading/empty/error fallback evidence, and readiness + interaction summary integration checks | Complete |
 | Market Readiness scoring-version traceability | Backend scoring/ML + product analytics | Link to versioning notes and support/audit trace examples | Not Started |
 | Market Readiness polling and refresh guardrails | Frontend platform + SRE | Link to network profile, config evidence, and behavior tests | Not Started |
 | Living CV concurrency safety | Frontend candidate experience + backend profile | Link to multi-tab/multi-device conflict tests and expected policy outcome | Not Started |
@@ -152,6 +180,8 @@ Status values: Not Started, In Progress, Blocked, Complete.
 
 ### Interactions and Events Availability
 > The candidate-facing naming item ("Events" and "Interactions" labels) moved to user story US-I18 in `INTERACTIONS_INTELLIGENCE_PHASE_1.md` so it can be tested during normal development.
+
+- US-I18 label rollout is complete in the candidate-facing UI (leads naming across navigation, page headings, and home totals) while keeping admin technical naming unchanged.
 
 - [ ] **Feature-toggle Interactions and Events off for admin in INT/Production**
   - Current: Interactions pages are directly accessible via routes such as `/interactions/events`

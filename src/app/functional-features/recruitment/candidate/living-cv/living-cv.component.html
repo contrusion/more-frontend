@@ -185,7 +185,7 @@
               <span class="cv-panel__count">Avg. {{ formatTenure(averageTenureMonths()) }}</span>
             }
           </div>
-          <a routerLink="/personal-development/work-experience" class="cv-panel__action">
+          <a routerLink="/career-development/work-experience" class="cv-panel__action">
             {{ cv()!.workExperience.length ? 'Manage' : '+ Add' }}
           </a>
         </div>
@@ -235,7 +235,7 @@
                         }
                       } @else {
                         <p-tag severity="warn" value="Unexplained" />
-                        <a routerLink="/personal-development/work-experience" class="gap-indicator__fix">Add reason →</a>
+                        <a routerLink="/career-development/work-experience" class="gap-indicator__fix">Add reason →</a>
                       }
                     </div>
                   </div>
@@ -246,7 +246,7 @@
         } @else {
           <div class="cv-empty">
             <div class="cv-empty__icon">💼</div>
-            <p>No work history yet. <a routerLink="/personal-development/work-experience">Add your first role</a>.</p>
+            <p>No work history yet. <a routerLink="/career-development/work-experience">Add your first role</a>.</p>
           </div>
         }
       </section>
@@ -261,7 +261,7 @@
               <span class="cv-panel__count">{{ cv()!.education.length }}</span>
             }
           </div>
-          <a routerLink="/personal-development/education" class="cv-panel__action">
+          <a routerLink="/career-development/education" class="cv-panel__action">
             {{ cv()!.education.length ? 'Manage' : '+ Add' }}
           </a>
         </div>
@@ -298,7 +298,7 @@
         } @else {
           <div class="cv-empty">
             <div class="cv-empty__icon">🎓</div>
-            <p>No qualifications added yet. <a routerLink="/personal-development/education">Add your education</a>.</p>
+            <p>No qualifications added yet. <a routerLink="/career-development/education">Add your education</a>.</p>
           </div>
         }
       </section>
@@ -313,7 +313,7 @@
               <span class="cv-panel__count">{{ cv()!.skills.length }}</span>
             }
           </div>
-          <a routerLink="/personal-development/skills" class="cv-panel__action">
+          <a routerLink="/career-development/skills" class="cv-panel__action">
             {{ cv()!.skills.length ? 'Manage' : '+ Add' }}
           </a>
         </div>
@@ -359,6 +359,9 @@
                         <span class="sm-badge" [style.background]="proficiencyColor(skill.proficiencyLevel) + '22'" [style.color]="proficiencyColor(skill.proficiencyLevel)">
                           {{ skill.proficiencyLevel | titlecase }}
                         </span>
+                        @if (!skill.isVerified) {
+                          <button class="btn-primary btn-sm" type="button" (click)="verifySkill(skill)">Verify</button>
+                        }
                       </td>
                       <td class="sm-td sm-td--bar">
                         <div class="sm-bar">
@@ -388,7 +391,7 @@
         } @else {
           <div class="cv-empty">
             <div class="cv-empty__icon">⚡</div>
-            <p>No skills added yet. <a routerLink="/personal-development/skills">Add your skills</a>.</p>
+            <p>No skills added yet. <a routerLink="/career-development/skills">Add your skills</a>.</p>
           </div>
         }
       </section>
@@ -403,7 +406,7 @@
               <span class="cv-panel__count">{{ cv()!.certifications.length }}</span>
             }
           </div>
-          <a routerLink="/personal-development/certifications" class="cv-panel__action">
+          <a routerLink="/career-development/certifications" class="cv-panel__action">
             {{ cv()!.certifications.length ? 'Manage' : '+ Add' }}
           </a>
         </div>
@@ -451,7 +454,7 @@
         } @else {
           <div class="cv-empty">
             <div class="cv-empty__icon">🏅</div>
-            <p>No certifications yet. <a routerLink="/personal-development/certifications">Add certifications</a>.</p>
+            <p>No certifications yet. <a routerLink="/career-development/certifications">Add certifications</a>.</p>
           </div>
         }
       </section>
@@ -485,7 +488,7 @@
             <div class="state-block__icon">🎯</div>
             <h3>No focus areas yet</h3>
             <p>As your interviews and opportunities surface recurring gaps, this area will show the skills and constraints to tackle next.</p>
-            <a class="cv-secondary-button" routerLink="/personal-development/goals">Add a goal</a>
+            <a class="cv-secondary-button" routerLink="/career-development/goals">Add a goal</a>
           </div>
         } @else {
           <div class="focus-grid">
@@ -531,7 +534,7 @@
               <span class="cv-panel__count">{{ cv()!.stats.completedGoals }}/{{ cv()!.stats.totalGoals }}</span>
             }
           </div>
-          <a routerLink="/personal-development/goals" class="cv-panel__action">
+          <a routerLink="/career-development/goals" class="cv-panel__action">
             {{ cv()!.goals.length ? 'Manage Goals' : '+ Add Goal' }}
           </a>
         </div>
@@ -626,7 +629,7 @@
         } @else {
           <div class="cv-empty">
             <div class="cv-empty__icon">🎯</div>
-            <p>No goals yet. <a routerLink="/personal-development/goals">Set your first goal</a> to start building your Living CV.</p>
+            <p>No goals yet. <a routerLink="/career-development/goals">Set your first goal</a> to start building your Living CV.</p>
           </div>
         }
       </section>
@@ -641,7 +644,7 @@
               <span class="cv-panel__count">{{ cv()!.references.length }}</span>
             }
           </div>
-          <a routerLink="/personal-development/references" class="cv-panel__action">
+          <a routerLink="/career-development/references" class="cv-panel__action">
             {{ cv()!.references.length ? 'Manage' : '+ Add' }}
           </a>
         </div>
@@ -671,7 +674,7 @@
         } @else {
           <div class="cv-empty">
             <div class="cv-empty__icon">👥</div>
-            <p>No references added yet. <a routerLink="/personal-development/references">Add references</a>.</p>
+            <p>No references added yet. <a routerLink="/career-development/references">Add references</a>.</p>
           </div>
         }
       </section>

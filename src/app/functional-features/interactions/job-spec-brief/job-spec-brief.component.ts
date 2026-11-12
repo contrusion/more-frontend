@@ -99,6 +99,10 @@ export class JobSpecBriefComponent {
     this.profileFitModalOpen.set(false);
   }
 
+  launchImprovementPlanPlaceholder(): void {
+    // Placeholder CTA for US-I12f intentionally has no side effects in v1.
+  }
+
   emitAction(action: JobSpecFactAction['action']): void {
     const item = this.selected();
     if (action === 'confirm') {

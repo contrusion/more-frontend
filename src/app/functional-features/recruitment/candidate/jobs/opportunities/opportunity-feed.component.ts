@@ -101,7 +101,7 @@ export class OpportunityFeedComponent implements OnInit {
 
   activateCareerPathway(job: JobFeedItem): void {
     if (this.applyingId() === job.id) return;
-    void this.router.navigate(['/career-development/goals']);
+    void this.router.navigate(['/jobs/job-spec-fit']);
   }
 
   isRejected(job: JobFeedItem): boolean {

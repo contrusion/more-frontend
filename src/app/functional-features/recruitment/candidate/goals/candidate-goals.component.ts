@@ -1,9 +1,11 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { GoalService } from '../services/goal.service';
 import { MilestoneService } from '../services/milestone.service';
+import { CareerGrowthStateService } from '../services/career-growth-state.service';
 import { CandidateGoal, CreateGoalRequest, GoalCategory, GoalStatus, UpdateGoalRequest, CreateMilestoneRequest } from '../models/goal.model';
 import { GoalCardComponent } from './goal-card/goal-card.component';
 import { GoalFormComponent } from './goal-form/goal-form.component';
@@ -24,6 +26,8 @@ export class CandidateGoalsComponent implements OnInit {
   goals: CandidateGoal[] = [];
   isLoading = false;
   errorMessage: string | null = null;
+  planDecision: 'accepted' | 'declined' | null = null;
+  planDecisionMessage = '';
 
   showForm = false;
   editingGoal: CandidateGoal | null = null;
@@ -64,9 +68,15 @@ export class CandidateGoalsComponent implements OnInit {
     { value: 'title', label: 'Title A–Z' }
   ];
 
-  constructor(private goalService: GoalService, private milestoneService: MilestoneService) {}
+  constructor(
+    private goalService: GoalService,
+    private milestoneService: MilestoneService,
+    private readonly careerGrowthStateService: CareerGrowthStateService,
+    private readonly router: Router
+  ) {}
 
   ngOnInit(): void {
+    this.restorePlanDecisionState();
     this.loadGoals();
   }
 
@@ -140,6 +150,40 @@ export class CandidateGoalsComponent implements OnInit {
     this.searchQuery = '';
     this.statusFilter = '';
     this.categoryFilter = '';
+  }
+
+  get hasAcceptedPlanDecision(): boolean {
+    return this.planDecision === 'accepted';
+  }
+
+  clearPlanDecisionState(): void {
+    this.planDecision = null;
+    this.planDecisionMessage = '';
+    this.careerGrowthStateService.clearPlanDecision();
+  }
+
+  private restorePlanDecisionState(): void {
+    const storedDecision = this.careerGrowthStateService.getPlanDecision();
+    if (!storedDecision) {
+      this.planDecision = null;
+      this.planDecisionMessage = '';
+      return;
+    }
+
+    this.planDecision = storedDecision;
+    this.planDecisionMessage = this.careerGrowthStateService.getDecisionMessage(storedDecision);
+  }
+
+  navigateToRoleFit(): void {
+    void this.router.navigate(['/jobs/job-spec-fit']);
+  }
+
+  navigateToChallenges(): void {
+    void this.router.navigate(['/career-development/challenges']);
+  }
+
+  navigateToAssessments(): void {
+    void this.router.navigate(['/career-development/assessments']);
   }
 
   openCreateForm(): void {
@@ -228,6 +272,13 @@ export class CandidateGoalsComponent implements OnInit {
 
   get activeCount(): number {
     return this.goals.filter(g => g.status !== GoalStatus.COMPLETED && g.status !== GoalStatus.ABANDONED).length;
+  }
+
+  get activeQueueGoals(): CandidateGoal[] {
+    return [...this.goals]
+      .filter(g => g.status !== GoalStatus.COMPLETED && g.status !== GoalStatus.ABANDONED)
+      .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt))
+      .slice(0, 3);
   }
 
   get completedCount(): number {

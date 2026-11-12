@@ -894,6 +894,7 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 | **US 1.3a** | Technical: Alias generation | Phase 1 ✅ | None | 1 sprint |
 | **US-R3** | Recruiter sees class messaging | Phase 1 ✅ | US 1.3a, US 1.4, US 1.3 | 1 sprint |
 | **US-C2** | Candidate sees motivational class messaging | Phase 1 ✅ | US 1.4, US 1.3a | 0.5 sprint |
+| **✅ US-I19** | Candidate login welcome summary with career-state snapshot | Phase 1.5 ✅ Done | Home shell, Living CV summary data, Market Readiness summary | 0.5 sprint |
 | **✅ US-C3** | Candidate: weighted goals with proofs | Phase 2 ✅ Done | US 1.3, US 1.4, US-C2 | 1.5 sprints |
 | **US 1.6** | Candidate: auto-log job applications | Phase 2 ⏳ | Gmail sync, InteractionService | 1 sprint |
 | **US 1.7** | Candidate: centralize feedback & insights | Phase 2 ⏳ | US 1.6, InteractionService | 1 sprint |
@@ -906,6 +907,9 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 | **US 1.8** | Business: Reveal workflow | Phase 2 | US 1.3a, 1.5 | 2 sprints |
 | **US 1.9** | Payment: Subscription validation | Phase 2 | US 1.8, Stripe setup | 2 sprints |
 | **US 1.10** | Compliance: Audit logging | Phase 3 | US 1.8, 1.9 | 1 sprint |
+
+Note:
+- `US-I19` is defined in detail in `INTERACTIONS_INTELLIGENCE_PHASE_1.md` and mirrored here to keep recruitment and interactions roadmaps aligned.
 
 ---
 

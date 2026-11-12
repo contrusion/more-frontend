@@ -91,6 +91,46 @@
             {{ getUserPersonaLabel() }}
           </span>
         </div>
+
+        @if (showCandidateWelcomeSummary()) {
+          <section class="career-state-summary" aria-live="polite">
+            @if (candidateWelcomeState === 'loading') {
+              <div class="career-state-block state-loading">
+                <p class="career-state-title">Preparing your career snapshot...</p>
+                <p class="career-state-copy">We are loading your latest readiness and lead signals.</p>
+              </div>
+            }
+
+            @if (candidateWelcomeState === 'error') {
+              <div class="career-state-block state-error">
+                <p class="career-state-title">Career snapshot is temporarily unavailable</p>
+                <p class="career-state-copy">Your page is ready. Refresh to retry the summary in the background.</p>
+              </div>
+            }
+
+            @if (candidateWelcomeState === 'empty') {
+              <div class="career-state-block state-empty">
+                <p class="career-state-title">Profile still building</p>
+                <p class="career-state-copy">Complete your Living CV and start interacting with opportunities to unlock personalized guidance.</p>
+              </div>
+            }
+
+            @if (candidateWelcomeState === 'ready' && candidateWelcomeSummary) {
+              <div class="career-state-block state-ready">
+                <div class="career-state-header">
+                  <p class="career-state-title">{{ candidateWelcomeSummary.title }}</p>
+                  <span class="career-state-status">{{ candidateWelcomeSummary.status }}</span>
+                </div>
+                <div class="career-state-progress">
+                  <span class="career-state-progress-label">{{ candidateWelcomeSummary.progressLabel }}</span>
+                  <span class="career-state-progress-value">{{ candidateWelcomeSummary.progressValue }}</span>
+                </div>
+                <p class="career-state-copy">{{ candidateWelcomeSummary.description }}</p>
+                <p class="career-state-next-step">Next step: {{ candidateWelcomeSummary.nextStep }}</p>
+              </div>
+            }
+          </section>
+        }
       </div>
 
       <div class="welcome-right">
@@ -164,6 +204,12 @@
             </div>
           </div>
         </div>
+
+        <app-challenge-nudge
+          *ngIf="isApplicant()"
+          [challenges]="challengeNudgeChallenges"
+          [pointsToNextTier]="marketReadiness?.pointsToNextTier ?? 0">
+        </app-challenge-nudge>
       </div>
     </div>
   </section>
@@ -231,7 +277,7 @@
             <path d="M5 16l.9 2.1L8 19l-2.1.9L5 22l-.9-2.1L2 19l2.1-.9L5 16z"/>
           </svg>
         </div>
-        <h3 class="tile-title">{{ tile.title }}</h3>
+        <h3 class="tile-title">{{ getTileTitle(tile) }}</h3>
         <p class="tile-description">{{ tile.description }}</p>
         <div class="tile-arrow">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

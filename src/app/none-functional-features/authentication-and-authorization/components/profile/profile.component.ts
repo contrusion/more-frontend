@@ -77,6 +77,13 @@ export class ProfileComponent implements OnInit {
     { value: 'LINKEDIN', label: 'LinkedIn' }
   ];
   readonly availabilityOptions = Array.from({ length: 12 }, (_, index) => index + 1);
+  readonly workModeOptions = [
+    { value: '', label: 'No preference set' },
+    { value: 'REMOTE', label: 'Remote' },
+    { value: 'HYBRID', label: 'Hybrid' },
+    { value: 'OFFICE', label: 'On-site' },
+    { value: 'ANY', label: 'Any' }
+  ];
   readonly userName = signal('User');
   readonly userEmail = signal('');
   readonly userRoles = signal<string[]>([]);
@@ -139,6 +146,10 @@ export class ProfileComponent implements OnInit {
     preferredContactMethod: ['' as PreferredContactMethod],
     talentPersona: ['PASSIVE_PROSPECT' as TalentPersona, [Validators.required]],
     availableInMonths: [3, [Validators.required, Validators.min(1), Validators.max(12)]],
+    preferredLocation: ['', [Validators.maxLength(255)]],
+    workMode: ['' as '' | 'REMOTE' | 'HYBRID' | 'OFFICE' | 'ANY'],
+    salaryMinimum: [null as number | null, [Validators.min(0)]],
+    salaryMaximum: [null as number | null, [Validators.min(0)]],
     companyWebsite: ['', [Validators.pattern(/^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/i)]],
     bio: ['', [Validators.maxLength(2000)]]
   });
@@ -229,6 +240,10 @@ export class ProfileComponent implements OnInit {
       preferredContactMethod: formValue.preferredContactMethod.trim() || '',
       talentPersona: formValue.talentPersona,
       availableInMonths: formValue.availableInMonths,
+      preferredLocation: formValue.preferredLocation.trim() || null,
+      workMode: formValue.workMode || null,
+      salaryMinimum: formValue.salaryMinimum != null ? Number(formValue.salaryMinimum) : null,
+      salaryMaximum: formValue.salaryMaximum != null ? Number(formValue.salaryMaximum) : null,
       companyWebsite: this.isRecruiter() ? formValue.companyWebsite.trim() || null : null
     };
 
@@ -329,6 +344,10 @@ export class ProfileComponent implements OnInit {
       preferredContactMethod: this.normalizeContactMethod(profile.preferredContactMethod),
       talentPersona: (profile.talentPersona ?? 'PASSIVE_PROSPECT') as TalentPersona,
       availableInMonths: profile.availableInMonths ?? 3,
+      preferredLocation: profile.preferredLocation ?? '',
+      workMode: (profile.workMode ?? '') as '' | 'REMOTE' | 'HYBRID' | 'OFFICE' | 'ANY',
+      salaryMinimum: profile.salaryMinimum ?? null,
+      salaryMaximum: profile.salaryMaximum ?? null,
       companyWebsite: profile.companyWebsite ?? '',
       bio: profile.bio ?? ''
     });

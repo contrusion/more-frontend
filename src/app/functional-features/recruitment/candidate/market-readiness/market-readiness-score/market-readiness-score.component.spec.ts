@@ -13,6 +13,11 @@ describe('MarketReadinessScoreComponent', () => {
     nextTierThreshold: 3000,
     pointsToNextTier: 600,
     progressPercentToNextTier: 60,
+    roleFitSummary: 'You are close to the next tier if you verify your strongest skill.',
+    weakPointExplanation: 'Your weakest signal is experience depth, so focus on one measurable project outcome next.',
+    roleFitFallbackUsed: false,
+    weakPointFallbackUsed: false,
+    guidanceFallbackUsed: false,
     categories: [
       { category: 'PROFILE' as const, earnedPoints: 200, maxPoints: 300 },
       { category: 'CAREER_DEPTH' as const, earnedPoints: 800, maxPoints: 2000 },
@@ -59,5 +64,7 @@ describe('MarketReadinessScoreComponent', () => {
       percent: 100
     });
     expect(component.primaryNextStep()).toEqual({ action: 'Add a certification', potentialPoints: 100 });
+    expect(component.breakdown()?.roleFitSummary).toContain('next tier');
+    expect(component.breakdown()?.weakPointExplanation).toContain('weakest signal');
   });
 });
