@@ -399,12 +399,12 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **Dependencies:** US-R1 (job spec exists), US 1.3 (Living CV exists), US 1.3a (alias system)
 - **Related (backlog, blocker questions open):** US-I16 and US-I17 in `INTERACTIONS_INTELLIGENCE_PHASE_1.md` propose that an expressed interest or application also creates an interaction on the platform channel, and that the conversation can continue on the platform. They must not be implemented until their blocker questions are answered, including whether interest alone creates an interaction and how the candidate alias applies to it.
 
-**US-R7: Seed Skills Master Data from Scanned Job Specs** ⏳ *In progress (lifecycle governance implemented; one source-path gap remains)*
+**US-R7: Seed Skills Master Data from Scanned Job Specs** ⏳ *In progress (backend source paths wired; broader rollout remains)*
 - **As a** recruiter and platform operations team
 - **I want to** add skills extracted from scanned job specs into the platform skills table when they do not already exist
 - **So that** we can grow controlled skills master data quickly from real market demand while avoiding duplicate entries
 - **Problem Statement:** Today scanned job-spec skills can be used as matching facts, but unknown skills are not persisted to the shared skills table, slowing master-data growth and forcing manual backfill.
-- **Implementation status hook:** Partial implementation; not release-ready. Backend now seeds missing skills as `DRAFT`, exposes admin moderation endpoints (accept/reject-delete), and returns draft/accepted catalog options to recruiter and candidate pickers. Verified source paths: interactions role-fit job-spec analysis, candidate standalone/living-CV role-fit scans, and recruiter job-ad job-spec upload. Remaining gap: candidate CV upload parsing does not exist yet in this repository, so no CV-upload seeding path is wired.
+- **Implementation status hook:** Partial implementation; not release-ready. Backend now seeds missing skills as `DRAFT`, exposes admin moderation endpoints (accept/reject-delete), and returns draft/accepted catalog options to recruiter and candidate pickers. Verified source paths: interactions role-fit job-spec analysis, candidate standalone/living-CV role-fit scans, recruiter job-ad job-spec upload, and candidate CV upload seeding via `POST /api/candidates/skills/catalog/seed-from-cv`.
 - **Scope boundaries:**
   - **In scope:** detect missing skills during recruiter-reviewed job-spec processing, normalize and deduplicate, create new skills in the master table, and make newly added skills selectable in recruiter job-spec/job-ad forms.
   - **Out of scope:** automatic publishing of recruiter drafts without review, bulk retroactive migration of historic scans, and ML taxonomy redesign.
@@ -416,7 +416,7 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
   - ✅ Implemented (backend) — The operation is idempotent for retries/reprocessing of the same job spec.
   - ✅ Implemented (backend logs) — Audit metadata records source context for added skills (for example analysis id, interaction id, recruiter id, applicant id, timestamp).
   - ✅ Implemented (admin governance) — Seeded skills are created as draft, role admin can accept or reject (reject deletes the skill).
-  - ⏳ In progress — Candidate CV upload path should seed skills too; no CV-upload parsing endpoint/pipeline exists yet.
+  - ✅ Implemented (backend API) — Candidate CV upload now seeds skills through `POST /api/candidates/skills/catalog/seed-from-cv`, reusing the parsing + extraction + seeding pipeline.
 - **Dependencies and impacted areas:**
   - **Dependencies:** US-R1 (controlled vocab job-spec form), US-R2 (match engine), US-I12a/Phase 3 job-spec analysis pipeline alignment.
   - **Impacted areas:** backend (skills persistence + dedupe logic), frontend (recruiter skills pickers refresh/availability), docs (story and rollout notes).
