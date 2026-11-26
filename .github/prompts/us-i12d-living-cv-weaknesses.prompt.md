@@ -93,3 +93,10 @@ Important constraints:
 - Do not add new feature routes unless the story explicitly requires it.
 - Do not assume the backend is already complete; use the existing codebase and only add the minimal contract necessary for the front-end implementation.
 - Keep the solution aligned with the current repo conventions, rejection of ad-hoc table implementations, and the existing Living CV/Market Readiness UX patterns.
+Status marker rules (mandatory):
+1. Use symbol-first status markers, not checkbox labels, for story/ticket state:
+   - `?` for implemented/completed
+   - `?` for in progress/deferred/partial
+   - `[ ] Not started` for pending acceptance criteria items
+2. Do not write status text in this format: `[x] Implemented (...)`.
+3. When updating existing acceptance criteria from completed work, prefer `?` phrasing aligned with surrounding document style.

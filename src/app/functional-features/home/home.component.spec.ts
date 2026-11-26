@@ -95,6 +95,8 @@ describe('Home', () => {
       roleFitFallbackUsed: false,
       weakPointFallbackUsed: false,
       guidanceFallbackUsed: false,
+      guidanceStatus: 'READY',
+      weakestCategory: null,
       categories: [],
       nextSteps: [],
       pointsHistory: []
@@ -252,6 +254,19 @@ describe('Home', () => {
     const tiles = compiled.querySelectorAll('.tile');
     
     expect(tiles.length).toBeGreaterThan(0);
+  });
+
+  it('should expose market readiness and living cv quick access tiles for applicants and hide career pathways', () => {
+    mockAuthService.getUserRoles.and.returnValue(['APPLICANT']);
+    mockAuthService.hasRole.and.callFake((role: string) => role === 'APPLICANT');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const tileTitles = Array.from(compiled.querySelectorAll('.tile-title')).map(tile => tile.textContent?.trim());
+
+    expect(tileTitles).toContain('Market Readiness');
+    expect(tileTitles).toContain('Living CV');
+    expect(tileTitles).not.toContain('Career Pathways');
   });
 
   it('should show market readiness summary with points to the next tier for applicants', () => {

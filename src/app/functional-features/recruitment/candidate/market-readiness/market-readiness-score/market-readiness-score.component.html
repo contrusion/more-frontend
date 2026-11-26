@@ -72,6 +72,13 @@
                 <span class="figure-card__meta">{{ category.earnedPoints }} / {{ category.maxPoints }} · {{ category.percent }}%</span>
               </article>
             }
+            @if (weakestCategory(); as category) {
+              <article class="figure-card">
+                <span class="figure-card__label">Weakest signal</span>
+                <strong class="figure-card__value figure-card__value--text">{{ category.label }}</strong>
+                <span class="figure-card__meta">{{ category.earnedPoints }} / {{ category.maxPoints }} · {{ category.percent }}%</span>
+              </article>
+            }
           </div>
 
           <div class="score-summary__main">
@@ -158,13 +165,21 @@
           <header class="ai-guidance-panel__head">
             <div class="ai-guidance-panel__title-row">
               <h2>Guidance Snapshot</h2>
-              @if (data.guidanceFallbackUsed) {
+              @if (data.guidanceStatus === 'REGENERATING') {
+                <span class="ai-guidance-badge ai-guidance-badge--loading" aria-label="Guidance is being refreshed">Refreshing guidance</span>
+              } @else if (data.guidanceFallbackUsed) {
                 <span class="ai-guidance-badge" aria-label="Fallback guidance in use">Fallback guidance</span>
               } @else {
                 <span class="ai-guidance-badge ai-guidance-badge--live" aria-label="Generated guidance in use">Generated guidance</span>
               }
             </div>
-            <p>Generated from your current readiness profile and category signals.</p>
+            <p>
+              @if (data.guidanceStatus === 'REGENERATING') {
+                A fresh guidance summary is being generated in the background.
+              } @else {
+                Generated from your current readiness profile and category signals.
+              }
+            </p>
           </header>
 
           <div class="ai-guidance-panel__grid">

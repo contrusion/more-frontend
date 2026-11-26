@@ -340,8 +340,8 @@
                 <tr>
                   <th class="sm-th sm-th--skill">Skill</th>
                   <th class="sm-th sm-th--category">Category</th>
-                  <th class="sm-th sm-th--level">Proficiency</th>
-                  <th class="sm-th sm-th--bar"></th>
+                  <th class="sm-th sm-th--level">Level</th>
+                  <th class="sm-th sm-th--bar">Strength</th>
                   <th class="sm-th sm-th--exp">Experience</th>
                   <th class="sm-th sm-th--lastused">Last Used</th>
                 </tr>
@@ -360,7 +360,9 @@
                           {{ skill.proficiencyLevel | titlecase }}
                         </span>
                         @if (!skill.isVerified) {
-                          <button class="btn-primary btn-sm" type="button" (click)="verifySkill(skill)">Verify</button>
+                          <button class="verify-skill-btn btn-sm" type="button" (click)="verifySkill(skill)">Verify</button>
+                        } @else {
+                          <span class="verified-text">Verified<i class="pi pi-check" aria-hidden="true"></i></span>
                         }
                       </td>
                       <td class="sm-td sm-td--bar">
@@ -488,7 +490,6 @@
             <div class="state-block__icon">🎯</div>
             <h3>No focus areas yet</h3>
             <p>As your interviews and opportunities surface recurring gaps, this area will show the skills and constraints to tackle next.</p>
-            <a class="cv-secondary-button" routerLink="/career-development/goals">Add a goal</a>
           </div>
         } @else {
           <div class="focus-grid">
@@ -511,9 +512,9 @@
                           <strong>{{ item.name }}</strong>
                           <p>{{ item.occurrenceCount }} mention{{ item.occurrenceCount > 1 ? 's' : '' }} · last seen {{ formatFocusDate(item.lastSeen) }}</p>
                         </div>
-                        <div class="focus-item__action">
-                          <span>{{ item.suggestedAction }}</span>
-                        </div>
+                        <button class="focus-item__action" type="button" (click)="navigateFocusAction(item)">
+                          {{ item.suggestedAction }}
+                        </button>
                       </div>
                     </li>
                   }

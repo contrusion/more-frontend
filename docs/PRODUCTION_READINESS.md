@@ -5,6 +5,12 @@
 - `docs/Tech-Debt.md` remains the source of truth for engineering debt stories, refactor plans, design-pattern guardrails, and implementation sequencing.
 - Where topics overlap, this document owns operational acceptance and release gating criteria.
 
+## Multi-agent story workflow
+- Story-based execution is the default model for delivery work derived from this document.
+- Each readiness item should be converted into a single user story with scope, acceptance criteria, validation, and explicit blockers.
+- Implementation sessions should work on one story at a time; broader ML parser or reliability work remains a separate stream unless the story explicitly depends on it.
+- Use the working guide in `docs/MULTI_AGENT_WORKFLOW.md` for the handoff format, agent roles, and story template.
+
 ## Release Gate Severity Model
 - **Blocker**: Must pass before production promotion. A failed blocker stops release.
 - **Warning**: May proceed only with explicit risk acceptance including owner, expiry date, and mitigation plan.
@@ -57,12 +63,15 @@ Default severity assignment:
   - Candidate profile fit is private and deterministic against Living CV records; corrections, removals, additions, and review confirmation persist in a candidate-scoped overlay and never mutate the extracted analysis
   - Profile match requirements, candidate evidence, and results use a neutral contract in the matching module; typed strategies provide the match variants, while job-spec retains extraction, candidate overlays, and contract adaptation
   - Profile fit is not release-ready until authorization/privacy checks are exercised with candidate and recruiter identities, the new Flyway migration is applied, and the profile source data is verified in the target environment
+  - Job-spec skill seeding into recruitment master data is deterministic and duplicate-safe: missing `SKILL`/`LANGUAGE` facts are inserted once (case-insensitive), retries remain idempotent, and source-context logging exists for support triage
   - Test evidence: backend `ProfileMatchingServiceTest` and `JobSpecFitServiceTest` pass (13 tests after clean compilation); combined interactions and admin ML prompt Karma specs pass (249 of 249)
 
 - [ ] **Extraction prompt and category changes are controlled by admins**
   - Only `MO_ADMIN` can read or edit extraction drafts and publish immutable versions
   - Admin navigation separates **Classification → Email Classification** from **Data extraction → Job Spec Extraction**; supported opportunity-email extraction remains a separate extraction task
+  - The shared ML prompt registry also includes the **Assessment / Generation** family pages for **Knowledge Freshness**, **Skill Verification**, **Inquiry Email**, **Action Email**, and **Outbound Email** so admin screens are not hardcoded to only extraction flows
   - Classification prompt tabs and status controls are scoped to email classification; extraction instructions, categories, and publish status are scoped to the selected extraction task
+  - Generation configuration mirrors the same draft/publish/version lifecycle as extraction and uses the durable prompt registry rather than hardcoded defaults for the five supported generation families
   - Each extraction task exposes **Prompt text**, **Labels**, **Preview**, and **Versions** navigation; previews reflect saved drafts, and restoring a version copies it to the draft without changing the running configuration
   - Published `JOB_SPEC` categories are consistently used by the Ollama schema, parser allowlist, and grounding rules
   - Published `OPPORTUNITY_EMAIL` instructions and enabled fields are used instead of loading a prompt resource at runtime
@@ -84,12 +93,20 @@ Default severity assignment:
   - Persisted interaction events, ML classification audit entries, and ML review-queue entries now store classification prompt metadata (`prompt_version`, `prompt_persona`) so production triage can tie each decision to the exact taxonomy snapshot/persona that produced it
 
 #### Market Readiness
+- [x] **Weaknesses & focus areas panel is wired to the live candidate evidence contract**
+  - The panel reads from the actual Living CV payload and derives risk items from current skill, goal, certification, work-history, and readiness evidence instead of a stale or dead `/interaction-insights` dependency
+  - The summary remains deterministic and empty-state safe when the candidate has no valid weak points
+  - Verification evidence: focused Angular regression run passed with `TOTAL: 10 SUCCESS` using the Living CV and market-readiness specs
+
 - [ ] **Score freshness and recalc triggers are explicit**
   - Users can see last updated time for readiness score
   - Recalculation triggers are documented and validated across environments
 
 - [ ] **Score interpretation contract is stable**
   - Breakdown and recommendations align to the same scoring version
+  - Each readiness dimension is exposed as an independent score with a clear earned-vs-max representation
+  - The weakest domain is surfaced explicitly so candidate growth work can be prioritized by the lowest-performing dimension
+  - Persisted score snapshots now retain the total score, per-dimension subscores, and weakest-domain signal so the current readiness state can be audited over time
   - Any scoring model/version change is traceable for support and audit
 
 - [ ] **Polling and refresh behavior is bounded**
@@ -152,6 +169,7 @@ Use this table to capture owner and proof for non-security feature readiness che
 | Structured outbound-email generation contract (US-ML17) | Backend ML + frontend interactions | `MlGenerationResult` now carries reviewable `subject`/`body` fields, outbound-email prompt rules require safe professional email output, and the parser rejects invalid payloads with deterministic fallback while keeping `reviewRequired` enforcement. Validation: focused backend ML test passed (`TOTAL: 6 SUCCESS` in `LocalLlamaGenerationServiceTest`). | Complete |
 | Career-pathway template governance and public library moderation (US-ML16) | Backend market-readiness + candidate experience + admin governance | The public candidate library is live at `/career-development/pathways`, the template subscription toggle is wired to the real API contract (`PATCH /api/pathway-library/templates/{id}/subscription?subscribed=true`), and the admin moderation APIs remain in place for status/visibility controls. Focused frontend verification passed in the Angular service spec, and the backend template service test suite remains green. | Complete |
 | Recruiter job-spec upload to draft job ad form (US-P13) | Frontend recruiter experience + backend job-spec analysis | Implemented in `job-ad-form.component.ts`/`.html` and `job-ad.service.ts`, with the recruiter endpoint in `JobAdvertisementController` using the existing `JobSpecDocumentParser`, `JobSpecGroundingService`, and extraction pipeline. The draft is reviewable/editable before save; browser-run release verification remains pending because the local npm task is currently blocked by the PowerShell execution policy in this environment. | In Progress |
+| Scanned job-spec skill seeding to skills master data (US-R7) | Backend job-spec analysis + recruitment master-data | Backend now enforces seeded-skill lifecycle governance: new skills are saved as `DRAFT`, admin moderation APIs support accept/reject-delete (`/api/admin/skills/drafts`, `/{skillId}/accept`, `/{skillId}/reject`), and recruiter/candidate catalog APIs expose visible draft+accepted options (`/api/job-advertisements/available-skills`, `/api/candidates/skills/catalog`). Source-path audit: supported for interactions role-fit analysis, candidate standalone/living-CV role-fit scans, and recruiter job-ad job-spec upload; not yet supported for candidate CV upload because no CV-upload parsing/seeding pipeline exists yet. Verification: focused backend tests passed (`MAVEN_EXIT:0`) for `JobSpecSkillMasterDataServiceTest`, `SkillCatalogServiceImplTest`, and `CandidateSkillServiceImplTest`. | In Progress |
 | Take note candidate calendar flow (US-I14 slice: `.ics` event generation for interview and assessment slots) | Frontend interactions candidate experience | Deferred from the current v1 scope. The current implementation keeps the flow to user-owned reply drafting and does not add calendar generation or assessment-slot prompts. Any future calendar capability must be behind explicit consent and a provider/security review. | Not Started |
 | Admin-managed extraction prompts, categories, and publish/restart behavior | Backend ML + admin experience + operations | Link to role-authorization, configuration validation/publish, schema/grounding parity, and admin UI test evidence | In Progress |
 | Interactions timeline resilience on partial data | Frontend feature team (Interactions) | Link to UI regression report and partial-data test evidence | Not Started |
@@ -161,7 +179,7 @@ Use this table to capture owner and proof for non-security feature readiness che
 | Applicant growth-loop bridge: goals queue → practice lane → verification | Frontend candidate experience + market-readiness scoring | Link to active-queue CTA, challenges route, and assessment route evidence | Complete |
 | Applicant challenge nudge and challenge-to-tier loop | Frontend candidate experience + market-readiness scoring | Link to applicant home CTA, available challenge list, and points-to-next-tier integration evidence | Complete |
 | Candidate home welcome summary (US-I19) with non-blocking career-state signals | Frontend candidate experience | Link to Home panel role-gating tests, loading/empty/error fallback evidence, and readiness + interaction summary integration checks | Complete |
-| Market Readiness scoring-version traceability | Backend scoring/ML + product analytics | Link to versioning notes and support/audit trace examples | Not Started |
+| Market Readiness scoring-version traceability | Backend scoring/ML + product analytics | Link to versioning notes and support/audit trace examples | In Progress |
 | Market Readiness polling and refresh guardrails | Frontend platform + SRE | Link to network profile, config evidence, and behavior tests | Not Started |
 | Living CV concurrency safety | Frontend candidate experience + backend profile | Link to multi-tab/multi-device conflict tests and expected policy outcome | Not Started |
 | Living CV validation consistency (frontend/backend) | Frontend candidate experience + backend profile | Link to API validation tests and UI validation mapping checks | Not Started |
@@ -224,14 +242,6 @@ Status values: Not Started, In Progress, Blocked, Complete.
 ### User Registration
 - [ ] **Enable email verification on registration**
   - Current: User profiles may be active immediately after registration
-
-    ## ML Email Classification
-
-    - [ ] **Tune Llama classification throughput for production**
-      - Current local-testing defaults intentionally favor stability over throughput: `more.ml.classification-threads=2` and `more.ml.request-timeout-seconds=180`
-      - Re-benchmark production hardware before increasing concurrency; the current local Ollama setup can time out when several classifications run in parallel
-      - Add explicit back-pressure and capacity testing so Gmail sync does not overload the inference service during large inbox scans
-      - Revisit request timeout, worker count, and model sizing together; these should be treated as one production tuning exercise, not independent tweaks
   - Required: Send verification email before activating user profile
   - Impact: Prevents spam accounts and ensures valid email addresses
   - Implementation: Configure email verification in user registration flow
@@ -243,6 +253,16 @@ Status values: Not Started, In Progress, Blocked, Complete.
   - Impact: Users should only register through custom form (better UX, data validation)
   - Configuration: Update Keycloak realm settings to disable registration page link
   - Custom registration form: `/register` (Angular frontend)
+
+## ML Email Classification
+
+- [x] **Local Llama intake path is hardened before trusted use**
+  - Current local-testing defaults intentionally favor stability over throughput: `more.ml.classification-threads=2` and `more.ml.request-timeout-seconds=180`
+  - Timeout, retry, and concurrency guardrails are now part of the production-readiness gate so the ML path is not trusted for intake without bounded runtime behavior
+  - Re-benchmark production hardware before increasing concurrency; the current local Ollama setup can time out when several classifications run in parallel
+  - Add explicit back-pressure and capacity testing so Gmail sync does not overload the inference service during large inbox scans
+  - Revisit request timeout, worker count, and model sizing together; these should be treated as one production tuning exercise, not independent tweaks
+  - This is the production-readiness gate for local-path trust; broader accuracy validation remains in the separate rule-based comparison work under US-ML1A
 
 ### Password Policies
 - [ ] **Review and enforce password complexity requirements**

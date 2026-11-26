@@ -87,13 +87,13 @@
               @if (item.yearsExperience) {
                 <span class="years">{{ item.yearsExperience }}yr{{ item.yearsExperience !== 1 ? 's' : '' }}</span>
               }
-              @if (item.isVerified) { <span class="tag tag--verified">✓ Verified</span> }
+              @if (item.isVerified) { <span class="verified-text">Verified<i class="pi pi-check" aria-hidden="true"></i></span> }
               @if (item.endorsementCount > 0) { <span class="endorsements">{{ item.endorsementCount }} endorsement{{ item.endorsementCount !== 1 ? 's' : '' }}</span> }
             </div>
             <div class="skill-card__actions">
               @if (!item.includeInCv) { <span class="tag tag--muted">Hidden from CV</span> }
               @if (!item.isVerified) {
-                <button class="btn-primary btn-sm" data-testid="verify-skill-btn" type="button" (click)="verifySkill(item)">Verify</button>
+                <button class="btn-verify btn-sm" data-testid="verify-skill-btn" type="button" (click)="verifySkill(item)">Verify</button>
               }
               <button class="btn-icon" title="Edit" (click)="openEdit(item)">✏️</button>
               <button class="btn-icon btn-icon--danger" title="Remove" (click)="remove(item)">🗑️</button>

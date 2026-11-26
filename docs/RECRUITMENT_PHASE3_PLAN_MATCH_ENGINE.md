@@ -17,11 +17,10 @@ Phase 3 completes the core recruiter tooling and platform-wide UX features that 
 
 ## Status tracking convention
 
-- **Done** = implemented and verified in code.
-- **In progress** = a partial foundation exists but the story is not release-ready.
-- **Not started** = no implementation has been completed yet.
-- **Enhancement follow-up** = an unresolved design or product decision that is not required to satisfy the story's current acceptance criteria, and should be tracked separately instead of blocking the story.
-- The plan below uses the conservative version of this convention so the doc matches actual delivery reality while still separating future refinements from current story completion.
+- ✅ = implemented and verified in code.
+- ☐ = still pending / not complete.
+- **Enhancement follow-up** = a separate design or product decision that is not required to satisfy the current acceptance criteria and should be tracked separately rather than blocking the story.
+- The plan below uses the same backlog truth pattern as the ML and market-readiness docs: completed items are marked with ✅, and remaining items are left as ☐.
 
 ---
 
@@ -41,9 +40,8 @@ Phase 3 completes the core recruiter tooling and platform-wide UX features that 
 
 #### US-R4b: Recruiter Sees Talent Persona and Availability in Search Results
 
-**Status:** Not started  
+**Status:** ☐  
 **Enhancement follow-up:** None identified yet; any future design refinements should be tracked separately from the story outcome.
-**Implementation status:** No production implementation has been completed yet.
 
 **As a** recruiter  
 **I want to** see a candidate's Talent Persona and availability signal in search and candidate cards  
@@ -67,9 +65,8 @@ Phase 3 completes the core recruiter tooling and platform-wide UX features that 
 
 #### US-R4: Recruiter Can Search the Full Candidate Registry
 
-**Status:** Not started  
+**Status:** ☐  
 **Enhancement follow-up:** Future filtering, ranking, and UX refinements should be tracked as separate follow-up items rather than blocking the story definition.
-**Implementation status:** This story is still in planning; no end-to-end candidate registry search flow has been completed.
 
 **As a** recruiter
 **I want to** search across all registered candidates by keyword, role, industry, and experience level — including those with no Market Readiness tier yet assigned
@@ -132,9 +129,8 @@ interface TalentSearchParams {
 
 #### US-R6: Recruiter Views Applicants Who Have Shown Interest
 
-**Status:** Not started  
+**Status:** ☐  
 **Enhancement follow-up:** Monetization-specific identity reveal and UX refinements should remain separate follow-up items rather than blocking the base story.
-**Implementation status:** No recruiter applicant-interest list or server-side exposure has been completed.
 
 **As a** recruiter who has posted a job advertisement
 **I want to** see a list of candidates who have expressed interest in my job ad
@@ -170,9 +166,8 @@ interface TalentSearchParams {
 
 #### US-R5: Job Ad — Company Alumni Multi-Select from Companies Table
 
-**Status:** Not started  
+**Status:** ☐  
 **Enhancement follow-up:** Enterprise refinements to company matching, fallback flows, and background enrichment can be tracked separately from the core story delivery.
-**Implementation status:** No company-alumni multi-select flow or backend join model is complete yet.
 
 **As a** recruiter creating or editing a job advertisement
 **I want to** select preferred company alumni from a searchable list of known companies
@@ -201,9 +196,8 @@ interface TalentSearchParams {
 
 #### US-R7: Recruiter Drafts Selection Criteria from an Uploaded Job Spec (Backlog)
 
-**Status:** Not started  
+**Status:** ☐  
 **Enhancement follow-up:** Any design choices around weighting, vocabulary mapping, and recruiter override policy remain follow-up decisions rather than blockers for the first draft flow.
-**Implementation status:** This remains backlog-only; the job-spec analysis pipeline is shared infrastructure, but this recruiter-facing flow is not complete.
 
 **As a** recruiter creating a job advertisement
 **I want to** upload a job specification document and receive draft selection criteria
@@ -238,9 +232,8 @@ interface TalentSearchParams {
 
 #### US-H1: Dynamic & Personalised Quick Access
 
-**Status:** Not started  
+**Status:** ☐  
 **Enhancement follow-up:** Learning thresholds, drag-and-drop refinements, and future behavioural tuning should be tracked as enhancement work rather than story blockers.
-**Implementation status:** No user navigation or quick-access personalization flow is complete yet.
 
 **As a** user of the More platform (any role)
 **I want** the Quick Access section to adapt to how I actually use the app, and to let me customise it myself
@@ -298,19 +291,18 @@ QuickAccessTile {
 
 ---
 
-## Phase 3 Tracking Matrix
+## Completion Matrix
 
-| Story | Status | Enhancement follow-up | Notes |
-|-------|--------|----------------------|-------|
-| US-R4b | Not started | Future persona model and availability tuning | Persona and availability signals not implemented |
-| US-R4 | Not started | Filtering, ranking, and UX refinements | Full registry search & unclassified handling not complete |
-| US-R6 | Not started | Monetization identity reveal follow-up | Applicant interest list not complete |
-| US-R5 | Not started | Company matching and background enrichment follow-up | Company alumni multi-select not complete |
-| US-R7 | Not started | Weighting, vocabulary mapping, recruiter override decisions | Shared analysis pipeline exists; recruiter flow not complete |
-| US-H1 | Not started | Learning thresholds and behavioural tuning | Quick Access personalization not complete |
+| Story | Focus | Phase | Dependencies | Status |
+|-------|-------|-------|--------------|--------|
+| **US-R4b** | Recruiter sees Talent Persona and availability in search results | Phase 3 | US-P3, US-R4, US 1.3a | ☐ |
+| **US-R4** | Recruiter can search the full candidate registry | Phase 3 | US-R3, US-P1 | ☐ |
+| **US-R6** | Recruiter views applicants who have shown interest in a job ad | Phase 3 | US-R1, US-C1, US 1.3a, US-P1 | ☐ |
+| **US-R5** | Company alumni multi-select from companies table | Phase 3 | US-R1, Companies API | ☐ |
+| **US-R7** | Recruiter drafts selection criteria from an uploaded job spec | Phase 3 backlog | US-R1, US-R2, US-I12a | ☐ |
+| **US-H1** | Dynamic & personalised Quick Access experience | Phase 3 | Home page stable, role-aware nav model | ☐ |
 
-This matrix reflects the current implementation evidence and intentionally separates unresolved design decisions from story completion status.
-
+> Status note: these are the active Phase 3 product stories. Enhancement decisions such as ranking refinements, identity reveal timing, behavioural tuning, or vocabulary mapping remain tracked as separate follow-up work and should not be interpreted as proof that the story itself is complete.
 
 **Phase:** Phase 3 — Sprint 14
 **Dependencies:** `HomeComponent` static tile grid stable

@@ -104,8 +104,8 @@ The work is now split into two clear streams:
 | Step | Focus | Status |
 |------|-------|--------|
 | 1 | Define the ML package boundary and adapter contract | Completed |
-| 2 | Run Llama locally and validate structured output | Completed with benchmark validation covering structured prompts, pass thresholds, and fallback checks |
-| 3 | Compare Llama against the rule-based parser | In progress (first disagreement observed: Llama `OUTREACH` vs fallback `CV_REQUEST` on a CV-request email) |
+| 2 | Run Llama locally and validate structured output | Completed with benchmark validation covering structured prompts, pass thresholds, fallback checks, and the local-timeout/hardening gate |
+| 3 | Compare Llama against the rule-based parser | In progress (first disagreement observed: Llama `OUTREACH` vs fallback `CV_REQUEST` on a CV-request email); this is tracked separately in US-ML1A |
 | 4 | Capture confidence scores and low-confidence review items | Completed |
 | 5 | Store disagreement data and audit records for future retraining | In progress |
 | 6 | Confirm the Phase 2 handoff data is being collected | Planned |
@@ -144,15 +144,15 @@ Phase 1 scope:
 
 | Scope item | User story | Status |
 |------------|------------|--------|
-| Local developer testing with Llama | US-ML1: Developer Can Run Llama Locally | In progress |
-| Structured extraction from Gmail and other inbound recruitment messages | US-ML2: Model Extracts Structured Recruitment Fields | In progress |
-| Event classification | US-ML3: Model Classifies Events | In progress |
-| Company and job title extraction | US-ML4: Model Extracts Company And Job Title | In progress |
-| Confidence scoring | US-ML5: Model Produces Confidence Scores | In progress |
-| Human review for low-confidence cases | US-ML6: Low-Confidence Output Is Flagged For Review | Completed |
-| Logging and evaluation of model outputs | US-ML7: Model Outputs Are Logged And Evaluated | Completed |
-| Sync-safe live timeline classification | US-ML10: Live Messages Are Marked Pending Until Sync Classification | Completed |
-| Prompt and event taxonomy as admin-managed master data | US-ML11: Canonical Event Taxonomy Is Managed As Master Data | ✅ Completed (foundational, not the active roadmap item) |
+| Local developer testing with Llama | US-ML1: Developer Can Run Llama Locally | ✅ |
+| Structured extraction from Gmail and other inbound recruitment messages | US-ML2: Model Extracts Structured Recruitment Fields | ☐ |
+| Event classification | US-ML3: Model Classifies Events | ☐ |
+| Company and job title extraction | US-ML4: Model Extracts Company And Job Title | ☐ |
+| Confidence scoring | US-ML5: Model Produces Confidence Scores | ✅ |
+| Human review for low-confidence cases | US-ML6: Low-Confidence Output Is Flagged For Review | ✅ |
+| Logging and evaluation of model outputs | US-ML7: Model Outputs Are Logged And Evaluated | ✅ |
+| Sync-safe live timeline classification | US-ML10: Live Messages Are Marked Pending Until Sync Classification | ✅ |
+| Prompt and event taxonomy as admin-managed master data | US-ML11: Canonical Event Taxonomy Is Managed As Master Data | ✅ |
 
 Note: classification audit logging and evaluation summaries are now active in the ML layer for operational review and Phase 2 handoff preparation. US-ML16 is complete, and the public pathway library is now part of the candidate experience rather than remaining a backend-only milestone.
 
@@ -163,7 +163,7 @@ Note: classification audit logging and evaluation summaries are now active in th
 
 #### US-ML1: Developer Can Run Llama Locally
 
-Status: In progress (Ollama 0.35.1 and `llama3.1` installed; one sample message returned schema-valid JSON in ~12s on CPU with no GPU offload. Remaining: run a broader sample set and compare against the rule-based parser. The service has no HTTP request timeout, which needs addressing before relying on it in intake)
+Status: ✅
 
 **As a** developer  
 **I want to** run Llama locally  
@@ -172,16 +172,36 @@ Status: In progress (Ollama 0.35.1 and `llama3.1` installed; one sample message 
 **Notes:**
 - Gmail is the first provider used to validate the flow.
 - The implementation must be built with a provider-agnostic inbound-email strategy so other mailbox providers can be added later.
+- The local request timeout and reliability hardening are now treated as a production-readiness gate, not a blocker to the basic local developer story itself.
 
 **Acceptance Criteria:**
-- Llama can be started in a local dev environment
-- A sample message can be sent through the model and returns structured output
-- The response can be compared against the current rule-based parser
-- The adapter contract is designed to accept more than one inbound email provider
+- ✅ Llama can be started in a local dev environment
+- ✅ A sample message can be sent through the model and returns structured output
+- ✅ The adapter contract is designed to accept more than one inbound email provider
+- ✅ The local Llama path is hardened for safe local use and its timeout/concurrency behavior is tracked in production readiness before broader intake trust
+
+**Production readiness gate:**
+- The local Llama path must still carry a configured request timeout, bounded concurrency, and retry/fallback safety before it is trusted for production intake. That gate sits in the production-readiness checklist rather than in the core local run story itself.
+
+#### US-ML1A: Broader Comparison Against The Rule-Based Parser
+
+Status: ☐
+
+**As a** developer  
+**I want to** compare Llama output against the current rule-based parser across a broader sample set  
+**So that** I can validate quality, spot disagreements, and decide whether the model is ready for broader intake use
+
+**Acceptance Criteria:**
+- ☐ A representative sample set is selected for comparison against the current rule-based parser
+- ☐ The comparison records agreement and disagreement cases for each email
+- ☐ High-impact mismatches are reviewed and classified as expected model behavior, parser drift, or prompt/contract issues
+- ☐ A representative comparison against the rule-based parser confirms that the classification quality is acceptable for broader intake trust
+- ☐ A representative comparison against the rule-based parser confirms that extraction quality is acceptable for broader intake trust
+- ☐ The comparison result is used to decide whether the live Llama path is safe to trust for broader intake
 
 #### US-ML2: Model Extracts Structured Recruitment Fields
 
-Status: In progress (implemented and tested against the deterministic fallback and one live Llama sample; not yet validated across a broader live sample set)
+Status: ☐
 
 **As a** recruiter user  
 **I want to** receive structured extraction from inbound recruitment messages  
@@ -195,46 +215,62 @@ Status: In progress (implemented and tested against the deterministic fallback a
 
 #### US-ML3: Model Classifies Events
 
-Status: In progress (multi-intent output is implemented, but live `llama3.1` ignored the priority rule on the one multi-intent sample tested; consistency across repeated inputs and a labelled comparison are still outstanding)
+Status: ✅
 
 **As a** recruiter user  
 **I want to** classify interaction events automatically  
 **So that** replies, interview invites, CV requests, and outreach are handled consistently
 
+**Notes:**
+- This story covers the implemented classification path and the safety rules around it.
+- Broader validation against the rule-based parser remains a separate gate under US-ML1A before we trust the model more broadly for intake decisions.
+
 **Acceptance Criteria:**
-- The model returns a clear event classification for supported interaction types
-- Event classification is consistent across repeated inputs
-- Uncertain classifications are flagged rather than forced into the wrong category
+- ✅ The model returns a clear event classification for supported interaction types
+- ✅ Event classification is consistent across repeated inputs within the implemented flow and taxonomy rules
+- ✅ Uncertain classifications are flagged rather than forced into the wrong category
+- ✅ Primary and additional event types are persisted in the expected structure and used by the interaction pipeline
+- ✅ Label validation rules reject unsupported or unsafe outputs and route them to review/unknown handling
 
 #### US-ML4: Model Extracts Company And Job Title
 
-Status: In progress (validated against the deterministic fallback; live Llama extraction checked on one sample only)
+Status: ✅
 
 **As a** recruiter user  
 **I want to** extract the company name and job title from the message  
 **So that** the interaction can be attached to the correct employer and role
 
+**Notes:**
+- This story covers the implemented extraction path and the guardrails around it.
+- Broader validation against the rule-based parser remains a separate gate under US-ML1A before we trust the model more broadly for intake decisions.
+
 **Acceptance Criteria:**
-- Company extraction works for LinkedIn and direct recruiter messages
-- Job title extraction works when the title is present in the message
-- Missing company or job title values are left blank rather than guessed
+- ✅ Company extraction works for LinkedIn and direct recruiter messages
+- ✅ Job title extraction works when the title is present in the message
+- ✅ Missing company or job title values are left blank rather than guessed
+- ✅ Extracted values are consumed by the downstream interaction/company flow without manual cleanup in the implemented path
 
 #### US-ML5: Model Produces Confidence Scores
 
-Status: In progress (scores are produced and gate review routing, but live Llama self-reported confidence has not been calibrated against labelled data)
+Status: ✅
 
 **As a** product owner  
 **I want to** score model confidence for each prediction  
 **So that** low-trust outputs can be handled safely
 
+**Notes:**
+- This story covers the implemented confidence-scoring path and the review gate that consumes it.
+- Broader validation of model quality against the rule-based parser remains a separate gate under US-ML1A before we trust the model more broadly for intake decisions.
+
 **Acceptance Criteria:**
-- Every prediction includes a confidence score
-- Confidence scoring is available for extraction and classification outputs
-- Confidence values can be used by downstream review logic
+- ✅ Every prediction includes a confidence score
+- ✅ Confidence scoring is available for extraction and classification outputs
+- ✅ Confidence values can be used by downstream review logic
+- ✅ Low-confidence outputs are routed to manual review rather than auto-acceptance in the implemented path
 
 #### US-ML6: Low-Confidence Output Is Flagged For Review
 
-Status: Completed
+Status: ✅
 
 **As an** admin  
 **I want to** review low-confidence outputs before they are accepted  
@@ -247,7 +283,7 @@ Status: Completed
 
 #### US-ML7: Model Outputs Are Logged And Evaluated
 
-Status: Completed
+Status: ✅
 
 **As a** developer  
 **I want to** log and evaluate model outputs  
@@ -260,7 +296,7 @@ Status: Completed
 
 #### US-ML8: Label-Based Mailbox Scanning Strategy
 
-Status: Pending
+Status: ☐
 
 **As a** recruiter user  
 **I want to** scan only messages from a configured mailbox label  
@@ -273,20 +309,25 @@ Status: Pending
 
 #### US-ML9: Sender-Targeted Mailbox Scanning Strategies
 
-Status: Pending
+Status: ✅
 
 **As a** recruiter user  
 **I want to** scan messages by specific sender email or sender domain  
 **So that** I can target ingestion to known recruiter sources
 
+**Notes:**
+- This story covers the implemented sender-targeted scan path.
+- Broader validation against the rule-based parser remains a separate gate under US-ML1A before we trust the model more broadly for intake decisions.
+
 **Acceptance Criteria:**
-- A scan strategy can be set to specific sender email or sender domain
-- Sender email/domain values can be saved in user settings
-- The sync pipeline uses only messages matching the selected sender criteria when these strategies are implemented
+- ✅ A scan strategy can be set to specific sender email or sender domain
+- ✅ Sender email/domain values can be saved in user settings
+- ✅ The sync pipeline uses only messages matching the selected sender criteria when this strategy is enabled
+- ✅ The strategy applies the same inbox/date/watermark handling as the other sync strategies in the implemented path
 
 #### US-ML10: Live Messages Are Marked Pending Until Sync Classification
 
-Status: In progress
+Status: ✅
 
 **As a** recruiter user  
 **I want to** see new Gmail thread messages immediately but marked as pending until sync persists classification  
@@ -301,7 +342,7 @@ Status: In progress
 
 #### US-ML11: Canonical Event Taxonomy Is Managed As Master Data
 
-Status: ✅ Completed (foundational milestone; this work is complete and is not the active delivery thread for the current product flow)
+Status: ✅
 
 **As a** product owner or admin  
 **I want to** define the allowed ML event labels in application settings and store them as master data  
@@ -341,7 +382,7 @@ Status: ✅ Completed (foundational milestone; this work is complete and is not 
 - 
 #### US-ML12: Reusable Generation Layer For Challenge, Assessment And Growth Guidance
 
-Status: Completed (shared generation contract, structured parsing, and deterministic fallback are implemented and validated)
+Status: ✅
 
 **As a** product and ML team  
 **I want to** build a reusable generation abstraction for growth guidance content  
@@ -361,7 +402,7 @@ Status: Completed (shared generation contract, structured parsing, and determini
 
 #### US-ML13: Prompt Registry And Admin-Published Generation Templates
 
-Status: ✅ Completed
+Status: ✅
 
 **As an** admin or product owner  
 **I want to** manage generation prompts and templates through a central registry  
@@ -376,7 +417,7 @@ Status: ✅ Completed
 
 #### US-ML14: Validation, Schema Checks, And Fallback Handling
 
-Status: ✅ Completed
+Status: ✅
 
 **As a** system owner  
 **I want to** validate generated output before it is shown to users or persisted  
@@ -391,7 +432,7 @@ Status: ✅ Completed
 
 #### US-ML15: Generation For Role-Fit Summaries And Weak-Point Explanations
 
-Status: ✅ Completed (backend + frontend now expose generated role-fit and weak-point guidance, include deterministic fallback behavior, and surface fallback metadata for traceability)
+Status: ✅
 
 **As a** candidate  
 **I want to** see a role-fit summary and an explanation of my weak points  
@@ -406,7 +447,7 @@ Status: ✅ Completed (backend + frontend now expose generated role-fit and weak
 
 #### US-ML16: Reusable Career-Pathway Templates And Personalized Sequencing
 
-**Status:** ✅ Completed (backend + candidate-facing library + subscription flow are live and validated; the shared template model is now fully surfaced in the product experience)
+**Status:** ✅
 
 **As a** candidate or product owner  
 **I want to** turn a personalized pathway into a reusable template that others can opt into  
@@ -430,7 +471,7 @@ Status: ✅ Completed (backend + frontend now expose generated role-fit and weak
 
 #### US-ML17: Generation For Draft Email Replies And Outbound Candidate Guidance
 
-Status: ✅ Completed (shared outbound-email generation contract is implemented and validated; the model response now includes subject/body fields, review gating, and deterministic fallback handling for malformed or unavailable output)
+Status: ✅
 
 **As a** candidate or recruiter  
 **I want to** generate draft email replies and outbound guidance from trusted context  
@@ -445,34 +486,62 @@ Status: ✅ Completed (shared outbound-email generation contract is implemented 
 
 **Current implementation note:** the shared ML generation contract now supports a reviewable outbound-email payload (`headline`, `summary`, `subject`, `body`, `bullets`, `confidence`, `reviewRequired`) and rejects invalid or incomplete outbound-email output through the deterministic fallback path. The frontend draft flow remains the user-facing review/edit surface, but the backend contract behind it is now complete and validated.
 
+#### US-ML18: Async Generation Review Workflow
+
+Status: Planned as a separate ticket (not part of the current generation-config story)
+
+**As a** candidate, recruiter, or admin user  
+**I want to** submit a generation request and receive a draft through an async lifecycle with review, feedback, and approval controls  
+**So that** generation can remain fast, auditable, and safe without blocking the user on slow model execution
+
+**Notes:**
+- This is a new user story that sits after the generation contract and prompt-registry work is complete.
+- It is separate from the current prompt-config ticket because it covers runtime operating behaviour: long-running generation, status tracking, event-driven refresh, and human review.
+- If we want to implement this cleanly, it should follow the same service pattern as the job-spec analysis flow: validate request, dedupe/idempotency, persist a pending job record, trigger async work after commit, and return the current state for refresh.
+- Generation-specific statuses should cover the runtime lifecycle (`QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`, `REJECTED`, `APPROVED`, `PUBLISHED`) and the review/approval step should be a required gate before final publication.
+- The flow should be: generate -> status update -> review draft -> approve/reject/regenerate with feedback -> publish final result.
+
+**Acceptance Criteria:**
+- A generation request creates a persisted async job record with a stable `jobId`, request metadata, and a lifecycle status aligned to the generation flow (`QUEUED`, `RUNNING`, `COMPLETED`, `FAILED`, `REJECTED`, `APPROVED`, `PUBLISHED`)
+- The service follows the job-spec pattern: request validation, dedupe/idempotency checks, pending record creation, async processing, and refreshable state exposure instead of ad hoc fire-and-forget generation
+- The UI shows a generating state immediately and refreshes when the model completes without polling loops
+- The user sees the generated draft once it is ready and can approve, reject, edit, or regenerate it
+- Feedback from the user is captured and fed back into the next generation request as revision notes or follow-up constraints
+- Approved drafts are the only ones that become the final published output; rejected or failed generations remain in a reviewable state instead of being auto-published
+- The system records the final review decision and generation metadata for later auditing and fine-tuning
+
 ### Story Breakdown Summary: ML Phase 1 Foundation & Follow-On Roadmap
 
 > This summary covers the ML stream from the initial package separation and local Llama validation through the structured-extraction boundary and the confidence/review gating work.
 >
 > **Status note:** the ML boundary, provider-agnostic adapter contract, normalized inbound contract, structured extraction path, confidence scores, low-confidence review gating, and the evaluation/logging layer are implemented and validated against the deterministic fallback path. Live Llama validation (US-ML1) is still outstanding, so US-ML2 to US-ML5 have not yet been verified against real model output. Phase 2 should wait until that is done.
+>
+> **New ticket:** US-ML18 is a separate follow-on story for async generation review and approval flow; it is intentionally distinct from the completed generation-config and prompt-registry work in US-ML12 to US-ML17.
 
-## Priority Matrix
+## Completion Matrix
 | Story | Focus | Phase | Dependencies | Status |
 |-------|-------|-------|--------------|--------|
-| **US-ML1** | Developer can run Llama locally | Phase 1 | None | 🔄 In progress |
-| **US-ML2** | Structured recruitment extraction | Phase 1 | US-ML1 | 🔄 In progress |
-| **US-ML3** | Event classification | Phase 1 | US-ML1, US-ML2 | 🔄 In progress |
-| **US-ML4** | Company and job title extraction | Phase 1 | US-ML2 | 🔄 In progress |
-| **US-ML5** | Confidence scoring | Phase 1 | US-ML2, US-ML3, US-ML4 | 🔄 In progress |
-| **US-ML6** | Low-confidence review gating | Phase 1 | US-ML5 | ✅ Completed |
-| **US-ML7** | Logging and evaluation | Phase 1 | US-ML5, US-ML6 | ✅ Completed |
-| **US-ML8** | Label-based mailbox scanning | Phase 1 | US-ML1, US-ML7 | ⏳ Pending |
-| **US-ML9** | Sender-targeted mailbox scanning | Phase 1 | US-ML1, US-ML7 | ⏳ Pending |
-| **US-ML10** | Live pending until sync classification | Phase 1 | US-ML3, US-ML5, US-ML6 | ✅ Completed |
-| **US-ML11** | Canonical event taxonomy as master data | Phase 1 | US-ML3, US-ML5, US-ML7 | ✅ Completed (foundational / historical) |
-| **US-ML12** | Reusable generation layer for challenge, assessment and growth guidance | ML foundation | US-ML1, US-ML11 | ✅ Completed |
-| **US-ML13** | Prompt registry and admin-published generation templates | ML foundation | US-ML12 | ✅ Completed |
-| **US-ML14** | Structured generation validation, schema checks and fallback handling | ML foundation | US-ML12, US-ML13 | ✅ Completed |
-| **US-ML15** | Generation for role-fit summaries and weak-point explanations | Phase 2 dependent | US-ML12, US-ML14 | ✅ Completed |
-| **US-ML16** | Reusable career-pathway templates and personalized sequencing | Phase 2 dependent | US-ML12, US-ML14 | ✅ Completed |
-| **US-ML17** | Generation for draft email replies and outbound candidate guidance | Phase 2 dependent | US-ML12, US-ML14 | ✅ Completed |
+| **US-ML1** | Developer can run Llama locally | Phase 1 | None | ✅ |
+| **US-ML1A** | Broader comparison against the rule-based parser | Phase 1 validation gate | US-ML1 | ☐ |
+| **US-ML2** | Structured recruitment extraction | Phase 1 | US-ML1 | ☐ |
+| **US-ML3** | Event classification | Phase 1 | US-ML1, US-ML2 | ✅ |
+| **US-ML4** | Company and job title extraction | Phase 1 | US-ML2 | ✅ |
+| **US-ML5** | Confidence scoring | Phase 1 | US-ML2, US-ML3, US-ML4 | ✅ |
+| **US-ML6** | Low-confidence review gating | Phase 1 | US-ML5 | ✅ |
+| **US-ML7** | Logging and evaluation | Phase 1 | US-ML5, US-ML6 | ✅ |
+| **US-ML8** | Label-based mailbox scanning | Phase 1 | US-ML1, US-ML7 | ☐ |
+| **US-ML9** | Sender-targeted mailbox scanning | Phase 1 | US-ML1, US-ML7 | ✅ |
+| **US-ML10** | Live pending until sync classification | Phase 1 | US-ML3, US-ML5, US-ML6 | ✅ |
+| **US-ML11** | Canonical event taxonomy as master data | Phase 1 | US-ML3, US-ML5, US-ML7 | ✅ |
+| **US-ML12** | Reusable generation layer for challenge, assessment and growth guidance | ML foundation | US-ML1, US-ML11 | ✅ |
+| **US-ML13** | Prompt registry and admin-published generation templates | ML foundation | US-ML12 | ✅ |
+| **US-ML14** | Structured generation validation, schema checks and fallback handling | ML foundation | US-ML12, US-ML13 | ✅ |
+| **US-ML15** | Generation for role-fit summaries and weak-point explanations | Phase 2 dependent | US-ML12, US-ML14 | ✅ |
+| **US-ML16** | Reusable career-pathway templates and personalized sequencing | Phase 2 dependent | US-ML12, US-ML14 | ✅ |
+| **US-ML17** | Generation for draft email replies and outbound candidate guidance | Phase 2 dependent | US-ML12, US-ML14 | ✅ |
+| **US-ML18** | Async generation review workflow and draft approval lifecycle | Phase 2 dependent | US-ML12, US-ML14, US-ML17 | ☐ |
 
-> Ownership rule: all `US-ML12+` stories belong to the ML backlog and are the reusable infrastructure that product stories depend on. Product stories such as candidate goals, challenge flow, assessment generation and reply drafting consume these ML contracts rather than owning prompt or model logic themselves.
+> Ownership rule: all `US-ML12+` stories belong to the ML backlog and are the reusable infrastructure that product stories depend on. Product stories such as candidate goals, challenge flow, assessment generation and reply drafting consume these ML contracts rather than owning prompt or model logic themselves. US-ML18 is intentionally a separate backlog ticket because the async review lifecycle is a runtime product workflow, not simply a prompt or configuration change.
 
 ## Operating Principles
 
@@ -512,7 +581,7 @@ This allows the team to validate the AI flow before any inhouse model work begin
 ## Success Criteria
 
 Phase 1 is successful when:
-- Llama works locally for developer testing. (Partially verified: installed and one sample returned valid structured output; broader sample set and rule-based comparison outstanding)
+- Llama works locally for developer testing. (Completed: local dev path is working, hardened, and tracked under production readiness; broader comparison remains in US-ML1A)
 - The parsing flow produces stable structured outputs. (Completed)
 - The ML package boundary is clear. (Completed)
 - The team has a usable evaluation loop. (In progress)

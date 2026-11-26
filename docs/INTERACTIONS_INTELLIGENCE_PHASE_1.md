@@ -813,21 +813,23 @@ This story is delivered as four stories that share one analysis pipeline. They d
 | US-I12f | Placeholder action to launch the improvement-plan flow from a weak point, without executing any behavior yet |
 | US-I12g | Candidate-pasted job spec text input (copy/paste) as an optional analysis entry path, pending product-need and security-design exploration |
 
-#### Current status assessment for the remaining implementation work (as of 2026-11-04)
+#### Current status assessment for the remaining implementation work (as of 2026-11-14)
 
-This is the remaining slice after the core pipeline design and the canonical profile-fit contract are established. The architecture is clear; the primary gap is turning that design into the end-to-end candidate experience and persistence model.
+The core source-of-truth model for candidate weaknesses and recruiter-feedback-driven action mapping is now implemented. The remaining work is narrower and more honest: it is mostly release validation, edge-case hardening, and the separate ML/parser reliability stream rather than the foundational design work itself.
 
 | Story | Current state | Remaining work | Rough effort |
 |---|---|---|---|
-| US-I12a | Foundation design is largely defined: safe parse, redaction, model extraction, validation, grounding, `job_spec_analysis` status row, and polling contract are specified. The manual upload path is not yet implemented end-to-end. | Complete the upload endpoint, queue/worker lifecycle, PENDING/DONE/FAILED states, stale retry handling, candidate-only ownership checks, and the UI states for analyzing / failed / unreadable / retry / remove. | Medium-High |
-| US-I12b | The matching architecture is now understood and the canonical source-of-truth around skill/year/seniority matching is defined. The match contract is in place, but the candidate-facing fit UI and persistent override model are not yet built. | Finish the deterministic match result model, candidate overlay persistence, editable extracted-item flow, gap/tip/verdict rendering, and regression tests for score/fact coverage and override precedence. | High |
-| US-I12d | The aggregation model and requirements are clear, but the back-end read model and the Living CV section are still not implemented. | Add the candidate-scoped aggregation service, dedupe/ranking logic, dismissal state, empty/loading/error states, and the private Living CV rendering in the candidate’s own view. | Medium-High |
+| US-I12a | Implemented in code for the manual upload pipeline foundation, including the shared analysis flow, status handling, ownership checks, and the derived spec contract. | Final release validation, UX polishing around timeout/retry states, and any remaining edge-case hardening. | Low-Medium |
+| US-I12b | Implemented in code for deterministic matching, fit verdicts, overlay handling, and correction flow. | Final release verification, edge-case regression checking, and polish around the user-facing correction/fit states. | Low-Medium |
+| US-I12d | Implemented in code: persisted candidate focus model, aggregation, and Living CV Weaknesses & focus areas panel are wired and validated. | Final product validation, broader release checks, and any extra hardening on the candidate experience. | Low-Medium |
+| US-I12d-ACTION | Implemented in code: recruiter feedback syncs into the persisted focus model and maps to domain-aware product actions. | Keep this separated from the broader ML/parser comparison stream and continue release validation only if additional product actions are added later. | Low |
+| ML / parser comparison and local-model reliability hardening | Separate backlog stream; not the same as the candidate focus source-of-truth fix. | Keep explicitly outside the focus-area story until it is scoped as a distinct reliability or model-accuracy effort. | Medium |
 
 Summary:
-- US-I12a still has the largest delivery risk in the upload pipeline, mostly because it spans backend processing, polling, retry handling, and the candidate upload UI.
-- US-I12b still requires the most product-facing logic because the fit verdict, per-item correction flow, and overlay model all have to be implemented together.
-- US-I12d is the most stateful aggregation story: once the aggregation contract is implemented, it is straightforward to expose, but it still requires careful dedupe, rankings, and privacy rules.
-- In practical terms, the remaining work is not a brand-new design problem; it is execution against a stable architecture. The major outstanding effort is not research, it is productizing the defined contracts and validating the end-to-end behavior.
+- The candidate focus source-of-truth is now in place and the recruiter-feedback path is connected to that canonical model.
+- The main remaining work is not foundational design; it is product validation, edge-case hardening, and keeping the separate ML/parser-reliability work isolated from the candidate experience work.
+- The Living CV “Weaknesses & focus areas” panel is now backed by the persisted focus model instead of an ad hoc presentation layer.
+- Anything broader than the focus-area truth model, including a rule-based-vs-local-model comparison and local Llama reliability hardening, remains a separate workstream and should not be treated as the same story.
 
 | Kept | Never kept |
 |---|---|
@@ -979,10 +981,10 @@ As a candidate
 I want the skill gaps and deal breakers that keep recurring across my opportunities gathered in one place  
 So that my Living CV shows me which weaknesses to work on and where to focus
 
-Status: In progress; all acceptance criteria are complete in code, but the story is not yet release-verified end-to-end.
+Status: Implemented in code; the canonical candidate focus model and Living CV panel are wired to persisted weakness data, with the targeted backend regression and frontend build validation already passing.
 
 Implementation status by acceptance criterion:
-- All US-I12d acceptance criteria are done. The story remains In progress only because release validation, final edge-case hardening, and sign-off still need to be completed.
+- All US-I12d acceptance criteria are done in code. The story is treated as complete for the implemented product path, with any remaining work limited to wider release-validation and later hardening.
 - The status is tracked per criterion in the same way as the rest of the plan: Done, In progress, or Not started.
 
 Acceptance Criteria (weaknesses and focus areas for the Living CV):
@@ -995,6 +997,29 @@ Acceptance Criteria (weaknesses and focus areas for the Living CV):
 - ✅ Done: With no interaction data the section shows a guided empty state (what feeds it and how to get started) instead of staying blank, and shows inline loading and retry states.
 - ✅ Done: The candidate can dismiss an entry or mark it as not relevant, and the choice persists and is not re-added by later syncs unless the evidence changes.
 - ✅ Done: Aggregation is deterministic and testable; the model is not used to decide what counts as a gap or a deal breaker.
+
+#### US-I12d-ACTION: Interview feedback generates domain-aware weakness actions for the Living CV
+As a candidate  
+I want recruiter and interaction feedback that identifies a weakness in my profile to become a real, source-aware improvement recommendation  
+So that I understand what to do next and the system does not treat every gap as a generic assessment task
+
+Status: Implemented; recruiter feedback is normalized and synced into the persisted candidate focus model, and the Living CV action mapping routes the same evidence to domain-aware remediation flows.
+
+Acceptance Criteria:
+- ✅ Done: Recruiter feedback that identifies a missing or weak skill is treated as a candidate-side weakness signal and contributes to the same weakness aggregation model as other evidence sources.
+- ✅ Done: Feedback is normalized by domain: `SKILL_GAP`, `CERTIFICATION_GAP`, `EXPERIENCE_GAP`, `GOAL_GAP`, `INTERVIEW_FEEDBACK`, `PREFERENCE_BOTTLENECK`, and other candidate-side blocker categories.
+- ✅ Done: The system distinguishes between evidence that means “add or improve a skill” and evidence that means “complete a goal / add work evidence / update a certificate / improve a preference”.
+- ✅ Done: A `SKILL_GAP` from recruiter feedback is not routed to a generic “complete an assessment” action unless the candidate already has verified evidence for the skill and the actual product flow requires verification.
+- ✅ Done: When recruiter feedback says a skill is weak, the candidate sees a guidance message such as “Improve your Java skills” and can choose from real next steps such as learning resources, targeted practice, coding challenges, or a role-linked improvement goal.
+- ✅ Done: A `CERTIFICATION_GAP` action creates or links to a certification or training pathway rather than a generic profile-verify flow.
+- ✅ Done: An `EXPERIENCE_GAP` action routes the candidate to add role/project proof or a career pathway milestone rather than a generic assessment.
+- ✅ Done: A `GOAL_GAP` action creates or updates a real goal or milestone workflow.
+- ✅ Done: Conversation-derived interaction signals remain deterministic and auditable; the model can improve wording, but it cannot invent the fact that a gap exists or decide the action type without the domain mapping.
+- ✅ Done: The same mechanism feeds the candidate’s “Weaknesses & focus areas” panel and supports traceability back to the interaction evidence source.
+- ✅ Done: If no valid product action exists for an item, the system shows a clear “No direct action available” state instead of a misleading CTA.
+
+**Implementation note:**
+This story is the interaction-domain counterpart to US-ROLE-FOCUS-ACTION-01. It ensures the candidate does not get a placeholder or generic assessment CTA when recruiter feedback is actually telling them they need to strengthen a real skill or evidence area.
 
 #### US-I12e: Stand-alone Job Spec Upload and Analysis Outside Interactions
 As a candidate  
@@ -1415,6 +1440,7 @@ Dependencies: none to start; must stay compatible with US-I16 and US-I17
 | US-I12b | Profile fit and candidate correction of the extracted spec (per-candidate override table) | Unscheduled | US-I12a, US-I3, Living CV | TBD | ✅ Done |
 | US-I12c | Gmail job spec attachments read automatically | Unscheduled | US-I12a, Gmail adapter change | TBD | 🟡 Deferred / not priority — convenience path only; the shared upload pipeline already covers the capability |
 | US-I12d | Living CV weaknesses and focus areas | Unscheduled | US-I10, Living CV (US-I12a and US-I12b optional inputs) | TBD | ✅ |
+| US-I12d-ACTION | Interview feedback becomes domain-aware weakness actions on the Living CV | Unscheduled | US-I12d, US-ROLE-FOCUS-ACTION-01 | TBD | ✅ Done — source-domain and action-type mapping is persisted and shared by the weakness aggregation model |
 | US-I12e | Stand-alone job spec upload and analysis outside interactions (saved scan history, role-target comparison, recurring weak-point ranking, focus-plan creation, and focused validation evidence completed) | Unscheduled | US-I12a, US-I12b, US-P4, US-P5, US-P8, US-P9 | TBD | ✅ |
 | US-I12f | Role-fit CTA from weak points to the growth-plan decision point (route to diagnosis flow; active queue creation still requires explicit accept) | Unscheduled | US-I12b, US-I12e | TBD | ✅ |
 | US-I12g | Candidate-pasted job spec text input path (copy/paste) with product-need and security-design exploration first (de-prioritized; optional backlog only while existing paths meet need) | Unscheduled | US-I12a, US-I12b, security review sign-off, product discovery sign-off | TBD | ☐ Not started |

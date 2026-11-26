@@ -20,6 +20,8 @@ This phase also activates the dormant `EMPLOYER` and `HIRING_MANAGER` account ty
 - ✅ Company Alumni registry (US-R5 — Phase 3)
 - ✅ Identity Reveal infrastructure (US 1.8 — Monetization Phase 1)
 
+> Story completion convention: use ✅ for completed acceptance criteria and completed story status. Pending items remain clearly marked as pending.
+
 ---
 
 ## The Feature in One Sentence

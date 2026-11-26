@@ -55,4 +55,37 @@ describe('App Routes Breadcrumb Metadata', () => {
 
     expect(missing).toEqual([]);
   });
+
+  it('should expose all generation assessment routes in the admin ML configuration tree', () => {
+    const paths: string[] = [];
+
+    const collectPaths = (routeList: Route[], parentPath = ''): void => {
+      for (const route of routeList) {
+        const routePath = route.path ?? '';
+        const fullPath = routePath ? (parentPath ? `${parentPath}/${routePath}` : routePath) : parentPath;
+
+        if (routePath && !route.redirectTo) {
+          paths.push(fullPath);
+        }
+
+        if (route.children?.length) {
+          collectPaths(route.children, fullPath);
+        }
+      }
+    };
+
+    collectPaths(routes);
+
+    const requiredPaths = [
+      'admin/ml/assessment/knowledge-freshness',
+      'admin/ml/assessment/skill-verification',
+      'admin/ml/assessment/inquiry-email',
+      'admin/ml/assessment/action-email',
+      'admin/ml/assessment/outbound-email'
+    ];
+
+    for (const requiredPath of requiredPaths) {
+      expect(paths).toContain(requiredPath);
+    }
+  });
 });

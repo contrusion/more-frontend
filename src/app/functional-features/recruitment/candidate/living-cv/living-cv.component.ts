@@ -4,7 +4,7 @@ import { RouterModule } from '@angular/router';
 import { Router } from '@angular/router';
 import { Message } from 'primeng/message';
 import { Tag } from 'primeng/tag';
-import { LivingCvService } from '../services/living-cv.service';
+import { LivingCvService, buildWeaknessFocusSummary } from '../services/living-cv.service';
 import {
   LivingCv,
   LivingCvGoal,
@@ -43,23 +43,17 @@ export class LivingCvComponent implements OnInit {
     this.livingCvService.getLivingCv().subscribe({
       next: (data) => {
         this.cv.set(data);
+        this.weaknessFocus.set(this.buildWeaknessFocusSummary(data));
+        this.weaknessFocusError.set(null);
         this.loading.set(false);
-      },
-      error: () => {
-        this.error.set('Failed to load your Living CV. Please try again.');
-        this.loading.set(false);
-      }
-    });
-
-    this.livingCvService.getWeaknessesAndFocusAreas().subscribe({
-      next: (data) => {
-        const fallback = this.buildWeaknessFocusSummary();
-        this.weaknessFocus.set(data.skillGaps.length || data.dealBreakers.length ? data : fallback);
         this.weaknessFocusLoading.set(false);
       },
       error: () => {
-        this.weaknessFocus.set(this.buildWeaknessFocusSummary());
+        this.cv.set(null);
+        this.weaknessFocus.set({ skillGaps: [], dealBreakers: [], lastUpdated: null });
+        this.error.set('Failed to load your Living CV. Please try again.');
         this.weaknessFocusError.set('Could not load your focus areas. Please try again.');
+        this.loading.set(false);
         this.weaknessFocusLoading.set(false);
       }
     });
@@ -121,37 +115,41 @@ export class LivingCvComponent implements OnInit {
     return d.toLocaleDateString('en-ZA', { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
-  private buildWeaknessFocusSummary(): WeaknessFocusAreasSummary {
-    const cv = this.cv();
-    const skillGaps: WeaknessFocusAreaItem[] = (cv?.skills ?? [])
-      .filter(skill => ['BEGINNER', 'INTERMEDIATE'].includes((skill.proficiencyLevel ?? '').toUpperCase()))
-      .map((skill, index) => ({
-        id: skill.id ?? `skill-${index}`,
-        name: skill.skillName ?? 'Skill focus',
-        type: 'SKILL',
-        occurrenceCount: 1,
-        lastSeen: cv?.lastUpdated ?? null,
-        severity: (skill.proficiencyLevel ?? '').toUpperCase() === 'BEGINNER' ? 'BLOCKED' : 'CONCERN',
-        suggestedAction: 'Add a focused challenge or goal to build this skill.'
-      }));
+  navigateFocusAction(item: WeaknessFocusAreaItem): void {
+    const actionText = (item.suggestedAction ?? '').toLowerCase();
+    const name = (item.name ?? '').toLowerCase();
+    const combined = `${name} ${actionText}`.toLowerCase();
 
-    const dealBreakers: WeaknessFocusAreaItem[] = this.employmentGaps().length > 0
-      ? [{
-          id: 'employment-gap',
-          name: 'Career gap or timing constraint',
-          type: 'DEAL_BREAKER',
-          occurrenceCount: this.employmentGaps().length,
-          lastSeen: cv?.lastUpdated ?? null,
-          severity: 'CONCERN',
-          suggestedAction: 'Add a short explanation or update your availability preferences.'
-        }]
-      : [];
+    if (combined.includes('market readiness') || combined.includes('readiness score')) {
+      this.router.navigate(['/career-development/market-readiness']);
+      return;
+    }
 
-    return {
-      skillGaps,
-      dealBreakers,
-      lastUpdated: cv?.lastUpdated ?? null
-    };
+    if (combined.includes('goal') || combined.includes('milestone') || combined.includes('career path') || combined.includes('roadmap')) {
+      this.router.navigate(['/career-development/goals']);
+      return;
+    }
+
+    if (combined.includes('certification') || combined.includes('training') || combined.includes('certificate') || combined.includes('credential')) {
+      this.router.navigate(['/career-development/certifications']);
+      return;
+    }
+
+    if (combined.includes('preference') || combined.includes('availability') || combined.includes('salary') || combined.includes('notice period') || combined.includes('location')) {
+      this.router.navigate(['/profile']);
+      return;
+    }
+
+    if (combined.includes('assessment') || combined.includes('challenge') || combined.includes('practice') || combined.includes('hackerrank')) {
+      this.router.navigate(['/career-development/assessments']);
+      return;
+    }
+
+    this.router.navigate(['/career-development/skills']);
+  }
+
+  private buildWeaknessFocusSummary(cv: LivingCv | null = this.cv()): WeaknessFocusAreasSummary {
+    return buildWeaknessFocusSummary(cv);
   }
 
   getTierLabel(tier: MarketReadinessTier): string {

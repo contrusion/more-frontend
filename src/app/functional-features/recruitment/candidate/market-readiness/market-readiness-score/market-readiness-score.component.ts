@@ -112,6 +112,35 @@ export class MarketReadinessScoreComponent implements OnInit {
     };
   });
 
+  readonly weakestCategory = computed(() => {
+    const categories = this.breakdown()?.categories.filter((item) => item.category !== 'TOTAL') ?? [];
+
+    if (categories.length === 0) {
+      return null;
+    }
+
+    const result = this.breakdown()?.weakestCategory ?? categories.reduce((weakest, current) => {
+      const weakestRatio = weakest.maxPoints === 0 ? 0 : weakest.earnedPoints / weakest.maxPoints;
+      const currentRatio = current.maxPoints === 0 ? 0 : current.earnedPoints / current.maxPoints;
+      return currentRatio < weakestRatio ? current : weakest;
+    });
+
+    if (!result) {
+      return null;
+    }
+
+    const percent = result.maxPoints === 0
+      ? 0
+      : Math.round((result.earnedPoints / result.maxPoints) * 100);
+
+    return {
+      label: this.categoryLabel(result.category),
+      earnedPoints: result.earnedPoints,
+      maxPoints: result.maxPoints,
+      percent
+    };
+  });
+
   readonly readinessNarrative = computed(() => {
     const value = this.breakdown();
 
@@ -124,6 +153,19 @@ export class MarketReadinessScoreComponent implements OnInit {
     }
 
     return `${value.pointsToNextTier.toLocaleString()} points separate you from ${this.nextTierLabel()}, with your next step likely coming from focused profile or capability improvements.`;
+  });
+
+  readonly guidanceStatusLabel = computed(() => {
+    const status = this.breakdown()?.guidanceStatus ?? 'READY';
+
+    switch (status) {
+      case 'REGENERATING':
+        return 'Refreshing guidance';
+      case 'FALLBACK':
+        return 'Fallback guidance';
+      default:
+        return 'Generated guidance';
+    }
   });
 
   readonly nextTierExamplePositions = computed(() => {

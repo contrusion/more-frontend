@@ -36,3 +36,10 @@ Create these files:
 Naming rules:
 - Class: `XxxComponent`, `XxxService`
 - Files: `xxx.component.ts`, `xxx.service.ts`, `xxx.component.html`, `xxx.component.css`
+Status marker rules (mandatory):
+1. Use symbol-first status markers, not checkbox labels, for story/ticket state:
+   - `?` for implemented/completed
+   - `?` for in progress/deferred/partial
+   - `[ ] Not started` for pending acceptance criteria items
+2. Do not write status text in this format: `[x] Implemented (...)`.
+3. When updating existing acceptance criteria from completed work, prefer `?` phrasing aligned with surrounding document style.

@@ -161,6 +161,8 @@ export interface MarketReadinessBreakdown {
   roleFitFallbackUsed: boolean;
   weakPointFallbackUsed: boolean;
   guidanceFallbackUsed: boolean;
+  guidanceStatus?: 'READY' | 'REGENERATING' | 'FALLBACK';
+  weakestCategory?: MarketReadinessCategoryBreakdown | null;
   categories: MarketReadinessCategoryBreakdown[];
   nextSteps: MarketReadinessNextStep[];
   pointsHistory: MarketReadinessEvent[];

@@ -77,10 +77,21 @@ describe('AdminComponent', () => {
     expect(router.url).toBe('/admin/ml/classification/email');
   });
 
-  it('shows only the Platform Operations pages in the rail on an ML task page', async () => {
+  it('shows only the active ML sub-branch in the rail on a classification task page', async () => {
     await goTo('/admin/ml/classification/email');
 
-    expect(railLabels()).toEqual(['Companies', 'Challenges', 'ML Data', 'Email Class', 'Job Spec', 'Opportunity', 'Review', 'Events']);
+    expect(railLabels()).toEqual([
+      'Email Class'
+    ]);
+  });
+
+  it('shows only the data extraction sub-branch in the rail on an extraction task page', async () => {
+    await goTo('/admin/ml/extraction/job-spec');
+
+    expect(railLabels()).toEqual([
+      'Job Spec',
+      'Opportunity'
+    ]);
   });
 
   it('hides Events from the rail while the events flag is off', async () => {
@@ -88,7 +99,9 @@ describe('AdminComponent', () => {
 
     await goTo('/admin/ml/classification/email');
 
-    expect(railLabels()).toEqual(['Companies', 'Challenges', 'ML Data', 'Email Class', 'Job Spec', 'Opportunity', 'Review']);
+    expect(railLabels()).toEqual([
+      'Email Class'
+    ]);
   });
 
   it('has no rail on the Overview page', async () => {
@@ -122,7 +135,7 @@ describe('AdminComponent', () => {
   });
 
   it('shows how many messages are waiting for review', async () => {
-    await goTo('/admin/ml/classification/email');
+    await goTo('/admin/ml-unknown-review');
     unreviewedCount.set(4);
     fixture.detectChanges();
 
@@ -130,7 +143,7 @@ describe('AdminComponent', () => {
   });
 
   it('caps a large count', async () => {
-    await goTo('/admin/ml/classification/email');
+    await goTo('/admin/ml-unknown-review');
     unreviewedCount.set(250);
     fixture.detectChanges();
 

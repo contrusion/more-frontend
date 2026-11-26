@@ -399,6 +399,29 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 - **Dependencies:** US-R1 (job spec exists), US 1.3 (Living CV exists), US 1.3a (alias system)
 - **Related (backlog, blocker questions open):** US-I16 and US-I17 in `INTERACTIONS_INTELLIGENCE_PHASE_1.md` propose that an expressed interest or application also creates an interaction on the platform channel, and that the conversation can continue on the platform. They must not be implemented until their blocker questions are answered, including whether interest alone creates an interaction and how the candidate alias applies to it.
 
+**US-R7: Seed Skills Master Data from Scanned Job Specs** ⏳ *In progress (lifecycle governance implemented; one source-path gap remains)*
+- **As a** recruiter and platform operations team
+- **I want to** add skills extracted from scanned job specs into the platform skills table when they do not already exist
+- **So that** we can grow controlled skills master data quickly from real market demand while avoiding duplicate entries
+- **Problem Statement:** Today scanned job-spec skills can be used as matching facts, but unknown skills are not persisted to the shared skills table, slowing master-data growth and forcing manual backfill.
+- **Implementation status hook:** Partial implementation; not release-ready. Backend now seeds missing skills as `DRAFT`, exposes admin moderation endpoints (accept/reject-delete), and returns draft/accepted catalog options to recruiter and candidate pickers. Verified source paths: interactions role-fit job-spec analysis, candidate standalone/living-CV role-fit scans, and recruiter job-ad job-spec upload. Remaining gap: candidate CV upload parsing does not exist yet in this repository, so no CV-upload seeding path is wired.
+- **Scope boundaries:**
+  - **In scope:** detect missing skills during recruiter-reviewed job-spec processing, normalize and deduplicate, create new skills in the master table, and make newly added skills selectable in recruiter job-spec/job-ad forms.
+  - **Out of scope:** automatic publishing of recruiter drafts without review, bulk retroactive migration of historic scans, and ML taxonomy redesign.
+- **Acceptance Criteria:**
+  - ✅ Implemented (backend) — When a scanned job spec contains a skill not present in the skills table, the system identifies it as a candidate new skill during review flows.
+  - ✅ Implemented (backend) — A missing skill is inserted into the skills table only once (case-insensitive and normalization-aware deduplication).
+  - ✅ Implemented (backend) — Existing skills are never duplicated; equivalent names/synonyms resolve to the existing record.
+  - ✅ Implemented (backend API) — Newly added skills become available to recruiter and candidate controlled-vocabulary pickers, including draft and accepted statuses.
+  - ✅ Implemented (backend) — The operation is idempotent for retries/reprocessing of the same job spec.
+  - ✅ Implemented (backend logs) — Audit metadata records source context for added skills (for example analysis id, interaction id, recruiter id, applicant id, timestamp).
+  - ✅ Implemented (admin governance) — Seeded skills are created as draft, role admin can accept or reject (reject deletes the skill).
+  - ⏳ In progress — Candidate CV upload path should seed skills too; no CV-upload parsing endpoint/pipeline exists yet.
+- **Dependencies and impacted areas:**
+  - **Dependencies:** US-R1 (controlled vocab job-spec form), US-R2 (match engine), US-I12a/Phase 3 job-spec analysis pipeline alignment.
+  - **Impacted areas:** backend (skills persistence + dedupe logic), frontend (recruiter skills pickers refresh/availability), docs (story and rollout notes).
+- **Phase:** Phase 2 backlog
+
 **US-C1: Candidate Sees Roles They'll Qualify For & Expresses Interest**
 - **As a** candidate
 - **I want to** see the roles my Living CV makes me eligible for — including roles I'm close to qualifying for — and express interest under my alias
@@ -903,6 +926,7 @@ The recruitment extension will reuse this foundation and add candidate-facing fe
 | **✅ US-R4** | Recruiter: Talent Search — full registry | Phase 2 ✅ Implemented | US-R3, US 1.3a | 1 sprint |
 | **US-R5** | Job Ad: Company Alumni multi-select from Companies table | Phase 2 | US-R1, Companies table | 1 sprint |
 | **✅ US-R6** | Recruiter: View applicants who expressed interest + their CVs | Phase 2 ✅ Implemented | US-R1, US-C1, US 1.3a | 1 sprint |
+| **US-R7** | Seed missing scanned job-spec skills into skills master table (deduplicated) | Phase 2 ⏳ In Progress (backend foundation) | US-R1, US-R2, US-I12a | 1 sprint |
 | **US-H1** | UX: Dynamic & Personalised Quick Access (all roles) | Phase 2 | Home component stable | 1 sprint |
 | **US 1.8** | Business: Reveal workflow | Phase 2 | US 1.3a, 1.5 | 2 sprints |
 | **US 1.9** | Payment: Subscription validation | Phase 2 | US 1.8, Stripe setup | 2 sprints |

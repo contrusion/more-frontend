@@ -1,5 +1,7 @@
 # Recruitment App Extension - Phase 2 Plan & User Stories
 
+> Implementation status: Partial implementation; not release-ready. The existing Weaknesses & focus areas panel is now wired to the live Living CV evidence contract, but the canonical candidate-level backend aggregation model remains the remaining maturity gap before the feature is fully trusted as a source of truth.
+
 > Phase 2 adds the Market Readiness Engine — a points-based scoring system that tiers candidates (Bronze → Platinum, with All-Star overlays), talent personas, candidate career pathways, recruiter watchlists, and knowledge assessments to signal engagement quality.
 
 ## Context
@@ -84,6 +86,258 @@ Phase 2 also introduces **Talent Personas**, a **System-Guided Career Pathway**,
 
 ---
 
+## Market Readiness Model: Dimensional Sub-Scores
+
+> The umbrella model for Market Readiness is the total readiness signal. It is built from multiple contributing dimensions, and each dimension should have its own persisted score field so the system can identify where a candidate is underperforming and where targeted support is needed.
+
+| Dimension | Score Field | Purpose | Example Signal |
+|-----------|-------------|---------|----------------|
+| Core readiness | `profileReadinessScore` | Overall profile completeness and credibility | Missing salary expectation or weak biography |
+| Skills | `skillsReadinessScore` | Verified skill coverage and depth | Unverified or low-skill coverage |
+| Certifications | `certificationReadinessScore` | Credential validation and role alignment | Missing required certs |
+| Experience / career depth | `experienceReadinessScore` | Career depth, tenure, and role relevance | Limited tenure or shallow experience history |
+| Knowledge freshness | `knowledgeFreshnessScore` | Current technical relevance and up-to-date skill currency | Java 21 feature assessment passed |
+| Growth progression | `growthProgressionScore` | Momentum, challenge completion, and active development | Goal completion / streak / pathway progress |
+| Aggregate market readiness | `marketReadinessScore` | Totals the current readiness state across all dimensions | Bronze / Silver / Gold / Platinum |
+
+**Design rule:** each contributing domain has its own score field, but the final `marketReadinessScore` remains the umbrella score derived from those signals. This allows the system to detect the weakest dimension and suggest support instead of treating all readiness gaps as one undifferentiated total.
+
+**Acceptance Criteria for the model:**
+- A candidate record stores both the aggregate `marketReadinessScore` and discrete dimensional scores such as `profileReadinessScore`, `skillsReadinessScore`, `certificationReadinessScore`, `experienceReadinessScore`, `knowledgeFreshnessScore`, and `growthProgressionScore`
+- Each dimensional score is independently recalculated when its underlying domain changes (skill verification, certification update, experience change, assessment pass, goal completion, etc.)
+- The aggregate total is derived from the dimensional model rather than being the only score value stored
+- Candidate surfaces can show the overall tier plus an “area to improve” recommendation based on the lowest scoring dimension
+- Admin and recruiter views can identify where a candidate is weakest (e.g. knowledge freshness, skills depth, or experience), without needing to inspect raw profile data manually
+
+### Story: US-MR-NARRATIVE-01 — Deterministic narration for readiness guidance
+
+**As a** candidate  
+**I want to** understand my readiness status through clear, reliable guidance that reflects my actual score movement and the strongest area to improve  
+**So that** I can trust the system and know what action will move me forward without being forced into an AI-generated explanation that may be vague, inconsistent, or misleading
+
+This story is about the narrative layer around market-readiness recalculation. The underlying facts are objective and should be derived from deterministic business logic. The model should support the wording, not decide the facts. The candidate should experience a coherent story that explains current status, movement over time, and the most valuable next step.
+
+**Narrative design rule:**
+- The system should not leave readiness narration entirely to the model.
+- Hard facts are always calculated by business rules.
+- Trend direction is derived from the previous score snapshot.
+- The model can polish the final sentence or tailor wording to the candidate's persona and role-fit state.
+- Master-data templates define the narrative family and trigger conditions; the model only fills or refines the language.
+
+**Acceptance Criteria:**
+- Deterministic values are always shown as facts: current tier, current total score, points remaining to the next tier, weakest domain, next threshold, and tier breakpoints.
+- Movement is derived from the previous snapshot and expressed as a clear trend family: rising, falling, flat, threshold-close, tier-breakthrough, or top-tier stability.
+- The system picks a narrative family from rule-based triggers rather than generating a completely bespoke narrative for each candidate from scratch.
+- When a candidate's score rises or falls, the narration changes only because the underlying data changed; the candidate sees a consistent story structure, not a random model output.
+- If a candidate is near a threshold, the source text is derived from the same threshold logic used in the score engine, not from a model guess.
+- If the weakest domain changes, the explanation updates from the same persisted domain scores and not from a free-form model summary.
+- A model is allowed to personalise final wording, but it cannot decide whether the candidate is improving, declining, or approaching the next tier.
+- The system can combine master data + model language: rule-driven narrative family + candidate-specific variables + optional tone polishing.
+
+**Narrative policy matrix:**
+
+| Narrative family | Trigger rule | Example logic | Model role |
+|---|---|---|---|
+| Threshold close | `pointsToNextTier <= 500` and `scoreDelta >= 0` | “You are within 400 points of Gold.” | Polishes wording only |
+| Threshold breakthrough | `tier changed` | “You crossed into Gold.” | Polishes message tone |
+| Improving momentum | `scoreDelta > 0` and `pointsToNextTier > 0` | “Your readiness is trending upward.” | Refines phrasing |
+| Declining momentum | `scoreDelta < 0` | “Your readiness dipped this cycle.” | Explains the reason in natural language |
+| Plateau | `scoreDelta == 0` and `pointsToNextTier > 0` | “You are holding steady; the next gain is still in the same weak area.” | Adds candidate-friendly wording |
+| Weakest-domain signal | `weakestDomain != previousWeakestDomain` or `weakestDomain is persistently low` | “Your biggest blocker is knowledge freshness.” | Personalises sentence framing |
+| Top-tier stability | `tier == PLATINUM` or `pointsToNextTier == 0` | “You have reached the top tier.” | Keeps tone supportive and concise |
+
+**Story-level implementation principle:**
+The guidance engine should behave like a hybrid product system:
+1. Score logic decides the truth.
+2. Snapshot comparison decides the trend.
+3. Master-data templates decide the narrative family.
+4. The model improves phrasing, tone, and readability.
+
+This keeps narrations explainable, auditable, and consistent across candidates while still feeling personalised and not robotic.
+
+### Story: US-SKILL-ROLE-01 — Skills derive from job experience and role linkage
+
+**As a** candidate  
+**I want to** have my skills populate from the jobs and roles I add to my profile instead of entering the same experience manually  
+**So that** my skill strength reflects real work history and the system can aggregate experience and recency accurately across multiple roles
+
+This story is about the source-of-truth for skill experience. Job history should be the primary evidence source for skill-level data, while manual skill entries remain useful for edge cases and candidate-added skills that are not tied to a role. The product goal is to reduce duplication and make experience tracking consistent, auditable, and easier to maintain.
+
+**Product design rule:**
+- A role is the primary source for skill evidence when the candidate attaches skills to a job or position.
+- Experience and last used date should be derived from job history, not entered separately as a duplicate field.
+- If a skill appears across multiple roles, the system aggregates the total experience and uses the most recent role date as the recency signal.
+- Manual skill entries are still allowed, but when a skill is linked to a role, the role-derived values should take precedence as the source of truth for that attribute.
+- The system should retain provenance for whether a value came from a role, a manual entry, or both, so it remains explainable to the candidate and to recruiters.
+
+**Acceptance Criteria:**
+- When a job is added to the profile, the candidate can associate one or more skills with that role
+- The system derives the skill's experience from the role history rather than forcing the candidate to enter a separate manual experience value
+- If the same skill is attached to multiple roles, the system adds the total experience across those roles
+- If the same skill is attached to multiple roles, the system sets the skill's last used date to the most recent applicable role date
+- If a role is edited, removed, or re-linked, the derived skill totals and recency values recalculate automatically
+- When a candidate adds a skill manually, the system requires a link to at least one job role or marks it as a standalone manual skill with a clear “not linked to role yet” state
+- The UI can distinguish between: role-derived skill data, manually entered skill data, and hybrid/manual-plus-role skill evidence
+- The system exposes the source of the data in a way that supports trust and future auditing, without exposing unnecessary complexity to the candidate
+- Candidate skill summaries remain consistent across the Skills panel, Living CV table, and any market-readiness or verification consumers using the same skill record
+
+**Proposed implementation policy:**
+- Role entry creates the evidence graph: candidate → job role → skill usage → aggregated skill metrics
+- Aggregation rules are deterministic: sum experience across role-linked instances, select the most recent last-used date, and preserve manual edits as supplemental-only data when no role linkage exists
+- If the same skill is used in multiple roles, it is not duplicated as a separate ad-hoc skill object per role; it is a single canonical skill record with aggregated evidence across all roles
+- The product can still allow manual overrides for edge cases, but only when explicitly flagged as a manual override rather than silently replacing role-derived facts
+
+**Refinement questions for product review:**
+- Should experience be counted as total months/years across all role-linked instances, or should it be weighted by duration and role importance?
+- Should “last used” always be the most recent role end date, or the most recent date the skill was explicitly tied to the role?
+- If a skill has a manual entry and a role-derived value, which should appear as the primary value in the profile?
+- Should the system allow a candidate to add a standalone skill with no role but still show it in the skills panel as an unlinked skill until it is connected?
+
+### Story: US-SKILL-VERIFY-01 — Shared skill-verification bank built from candidate evidence
+
+**As a** platform owner and product team  
+**I want to** generate skill verification tests from a candidate's profile evidence, but store the underlying skill definitions centrally so they can be reused across other candidates and future checks  
+**So that** real experience such as “worked at BMW using Java and microservices” creates a trusted verification path without creating a one-off, isolated assessment that cannot be reused or audited
+
+This is the same hybrid pattern as the narrative story: the candidate profile is the evidence source, but the reusable verification logic lives in a shared skill library. The profile contributes the facts; the shared skill definition decides what counts as valid evidence for that skill and how a verification assessment should be generated.
+
+**Hybrid design rule:**
+- Candidate profile data is the source of evidence, not the verification model itself.
+- Shared skill templates define the canonical skill, expected evidence patterns, and assessment contract.
+- Candidate-specific verification instances are created from those templates and linked to the candidate's evidence.
+- The model can help generate variants or wording, but it should not define the fact of whether the candidate has verified Java or microservices capability.
+- The same reusable skill definition can be used for multiple people who have similar role patterns, while the candidate-specific evidence remains traceable and scoped to each person.
+
+**Acceptance Criteria:**
+- Candidate profile history such as employer, role title, tool use, project details, years of experience, and proof items can seed a skill-evidence record for reusable skills such as Java, microservices, Spring Boot, or REST APIs
+- Each reusable skill lives in a shared central skill library and is not duplicated as a unique candidate-only verification object
+- A candidate-specific verification instance is created from the shared skill template and tied to their evidence, including the source experience and a timestamped validation result
+- Candidate experience like “BMW / Java / microservices” can be reused as evidence for the same shared skill definition without building a completely separate ad-hoc assessment for that one person
+- A skill verification assessment can be generated from the centrally managed library and randomized per candidate attempt while preserving the same underlying competency definition
+- The platform can distinguish between: shared skill definition, candidate evidence, and candidate verification result so the system is explainable and auditable
+- Skill verification results contribute to the verified-only scoring rule, while unverified items remain zero-value until the candidate completes the relevant assessment successfully
+- The system retains evidence references and verification lineage so an admin or reviewer can trace whether the skill was validated by profile evidence, assessment result, or both
+- AI-generated phrasing and question variants are allowed, but the underlying skill definition and scoring validation remain deterministic and governed by business rules
+
+**Skill verification policy matrix:**
+
+| Layer | Responsibility | Example | Model role |
+|---|---|---|---|
+| Shared skill library | Defines the canonical skill and expected evidence model | Java, microservices, AWS, product leadership | None; governed by product rules |
+| Candidate evidence | Supplies the real-world proof points for that candidate | BMW Java projects, team ownership, years used, project role | Optional summarisation only |
+| Verification instance | Creates the candidate-specific assessed result for a known skill | Candidate X passed Java verification on 2026-11-13 | May help generate the assessment flow |
+| Narrative / guidance | Explains what the result means to the candidate | “Your Java capability is verified and consistent with the role fit.” | Primary role for wording |
+
+**Implementation principle:**
+The candidate profile should feed the evidence graph, but the skill-verification model itself should be shared centrally and reused across people. That gives you both reusability and trust: one canonical skill definition, many candidate-specific evidence records, and a clean audit trail for every verification outcome.
+
+### Story: US-ROLE-FOCUS-AGG-01 — Candidate-level weaknesses and focus areas aggregate across evidence sources
+
+**As a** candidate  
+**I want to** see a single live “Weaknesses & focus areas” panel that aggregates the most important gaps across my profile, scan history, interview performance, and development progress  
+**So that** I can focus on the most actionable issues without chasing stale or disconnected signals across different parts of the product
+
+This story makes the panel a real candidate-level source of truth rather than a one-off UI summary. The panel should reflect all active contributing domains, not just one scan or one static record. Job-spec fit, goal completion, market-readiness breakdowns, skill proficiency, work history, and repeated interaction patterns all contribute to the same set of weaknesses. The candidate should trust the list because it is derived from deterministic facts and recalculates automatically as the underlying evidence changes.
+
+**Source-domain design rule:**
+- Weaknesses and focus areas are derived from a single candidate-level aggregation model
+- Job-spec fit is one evidence source among several, not the only input
+- Skills, goals, work history, market readiness, and interaction activity each contribute when they indicate a real gap or a recurring risk
+- The system merges duplicates, ranks by severity and recurrence, and drops stale items when the underlying evidence is no longer valid
+- AI wording may explain the issue, but the facts remain deterministic and audit-friendly
+
+**Acceptance Criteria:**
+- ✅ The panel is candidate-level and persists beyond any single scan or interaction
+- ✅ The panel refreshes automatically whenever any contributing domain changes, including skill updates, goal completion or missed milestones, job-spec reassessments, market-readiness recalculation, and interaction or opportunity evidence updates
+- ✅ The panel aggregates weaknesses from:
+  - job-spec fit assessments
+  - market-readiness score breakdowns
+  - skill proficiency gaps
+  - unfinished or overdue goals
+  - repeated interview or opportunity rejection patterns
+  - work-experience and career-gap signals
+- ✅ Each weakness item includes a label, type, severity, source domain, recency, and evidence count
+- ✅ Duplicate weaknesses are merged when they refer to the same underlying gap
+- ✅ Weaknesses are ranked by severity and recurrence rather than by last scan date alone
+- ✅ When the evidence disappears, the item is removed from the panel instead of remaining as stale data
+- ✅ The panel shows a clear empty state when no valid evidence exists
+- ✅ The system exposes traceability to the source domain for each item so the candidate and internal reviewers can understand why it is there
+- ✅ AI may help with phrasing or explanation, but it cannot invent facts or override the deterministic evidence model
+
+**Implementation principle:**
+The panel should behave like a live dashboard, not a static note. The data must be recomputed whenever any contributing source changes and the UI must read from the aggregated candidate-level truth, not from a scattered set of loosely related screens.
+
+### Story: US-ROLE-FOCUS-ACTION-01 — Weakness actions must map to the real source domain and create remediation work
+
+**As a** candidate  
+**I want to** see a weakness or skill-gap item translated into an action that matches the actual source of the gap and the real next step available in the platform  
+**So that** the panel is useful, honest, and actionable instead of showing generic or misleading “verification” tasks
+
+**Status: ✅ Implemented in the action-mapping layer.** The backend now persists typed source-domain and action metadata, resolves the recommendation by the evidence source, and avoids generic assessment CTAs when the action should instead be a skill, goal, certification, or challenge workflow.
+
+This is the missing product layer behind the candidate-level aggregation model. The panel can identify the problem, but the action layer must turn each weakness into a concrete next step that reflects the domain that produced it. The key rule is that the action must match the gap source, not just the generic wording of the item.
+
+**Domain-aware action rule:**
+- A weakness item can suggest one or more actions, but the action must resolve to a real product workflow in the platform
+- The action type is determined by the gap domain and evidence source, not by a generic fallback action
+- `SKILL_GAP` generated from profile evidence, job-spec mismatch, or recruiter feedback should primarily map to adding the skill, adding proof, or creating a targeted improvement goal or challenge
+- `CERTIFICATION_GAP` maps to a certification or training path
+- `EXPERIENCE_GAP` maps to adding role/project evidence or a milestone-linked pathway action
+- `GOAL_GAP` maps to a goal or milestone creation workflow
+- `INTERVIEW_FEEDBACK` maps to a learning or practice plan, or a targeted coaching / assessment flow only after the candidate has already represented the relevant skill in their profile
+- If there is no valid product action, the item must show a clear “No direct action available” state instead of a misleading button
+- The candidate can see which actions are already in progress, completed, or dismissed
+- The action is recorded as a real candidate task and linked back to the originating weakness item for traceability
+
+**Explicit product rule for skill gaps:**
+- A `SKILL_GAP` does not automatically mean “take an assessment first.”
+- If the skill is missing from the candidate's CV or profile, the dominant action is to add the skill and evidence for it, then later verify or strengthen it.
+- A recruiter comment such as “Your Java skills are not strong enough” should surface as: “Improve your Java skills”, with follow-up actions like skill addition, practice tasks, learning path, coding challenge, or a targeted goal.
+- A verification or assessment CTA is valid only when the underlying skill is already present in the candidate's profile and there is a real trust-building verification workflow to complete.
+
+**Acceptance Criteria:**
+- ✅ Done: Each weakness item is persisted with a typed `sourceDomain`, `actionType`, and `actionStatus`, so the action is derived from the real source instead of a generic free-text suggestion string.
+- ✅ Done: A `SKILL_GAP` item resolves to `ADD_SKILL` and a message like “Improve your Java skills…” rather than defaulting to a generic verification CTA when the skill is missing from the profile.
+- ✅ Done: `CERTIFICATION_GAP`, `GOAL_GAP`, and `MARKET_READINESS` items resolve to the matching pathway/action types (`CERTIFICATION_PATH`, `CREATE_GOAL`, `START_CHALLENGE`) instead of a mismatched action.
+- ✅ Done: The action metadata is deterministic and auditable; it is stored in the same candidate-focus model and can be reused by interaction-driven weaknesses and broader candidate aggregation without re-deriving the same logic in the UI.
+- ✅ Done: Items without a valid product action resolve to `NO_DIRECT_ACTION` and display a clear “No direct action available” state rather than a misleading button.
+- ✅ Done: The product keeps action status in a typed state model (`PENDING`, `IN_PROGRESS`, `COMPLETED`, `DISMISSED`, `ARCHIVED`) to support real remediation tracking without introducing a duplicate ad-hoc workflow layer.
+- ✅ Done: The same source-domain mapping is reused for interaction-driven weaknesses and for broader candidate-level focus aggregation.
+- ✅ Done: Route-level workflow completion and UI wiring remain follow-up product work, but the backend source-of-truth contract is now in place and is the implementation contract used by downstream interaction and candidate-growth flows.
+
+**Implementation principle:**
+The weakness panel is not complete until it can send the candidate into a real operational workflow. The content layer identifies the gap; the action layer decides the remediation workflow from the source domain. This keeps the panel honest, product-safe, and aligned with the way candidates actually improve in the platform.
+
+### Current-state diagnosis: Weaknesses & focus areas
+
+This feature already exists in the product and is therefore not a greenfield work stream. Before implementation, we must preserve the current user-facing intent while closing the actual gaps.
+
+**What exists today:**
+- The Living CV page renders a panel titled “Weaknesses & focus areas” in the candidate experience.
+- The frontend reads a summary object from `getWeaknessesAndFocusAreas()` and expects `skillGaps` and `dealBreakers` in the payload.
+- The current client call is to `/api/candidates/interaction-insights`, and the fallback path intentionally returns an empty summary when the request fails.
+- The page treats the panel as an aggregate view, but the actual backend implementation behind `/api/candidates/interaction-insights` is not present in the Java repo.
+
+**What the live database shows:**
+- Candidate rows store market-readiness score and dimensional subscores, but there is no canonical persisted field for a candidate’s “weakest category” or a stored panel-level focus collection.
+- The applicant record for the live candidate contains subtotal fields such as `marketReadinessScore`, `profileReadinessScore`, `skillsReadinessScore`, `certificationReadinessScore`, `knowledgeFreshnessScore`, and `growthProgressionScore`, but these are score dimensions rather than a direct weakness list.
+
+**Why this matters:**
+- The current panel is a real product surface, not a proposed one.
+- It is currently relying on a UI contract that is not backed by a matching backend controller in the repo.
+- That means the feature can look “real” in the UI while still being dependent on stale or incomplete data wiring.
+
+**The real gap to fix:**
+- There is no single canonical source-of-truth for candidate weaknesses and focus areas.
+- Job-spec assessments, market-readiness scores, skill proficiency, incomplete goals, and interaction evidence are all valid inputs, but they are not yet unified in one aggregation model.
+- The product must therefore preserve the existing UI intent while replacing the ad-hoc logic with a deterministic candidate-level aggregation layer that recalculates whenever any contributing domain changes.
+
+**Implementation rule:**
+- Do not treat this as a new feature in isolation.
+- Treat it as a truth and continuity fix: understand the current surface, identify the real data sources, and replace the partial/incomplete wiring with one audited candidate-level aggregation model that stays live as evidence changes.
+
+---
+
 ## Active Excellence Matrix (Secondary Score — Path to All-Star)
 
 > This is the **All-Star score**. Candidates accumulate Active Excellence points separately from their base Market Readiness Score. When `activeExcellenceScore >= allStarThreshold` (configured by admin), the candidate earns the All-Star ⭐ overlay on top of whatever base tier they are in. **A candidate at any tier can become All-Star purely by completing challenges and assessments — regardless of career depth.**
@@ -121,14 +375,16 @@ Candidates self-select a persona that signals their intent to the system and to 
 #### US-P1: System Calculates Market Readiness Score & Tier (Engine) ✅
 
 **As a** system  
-**I want to** compute a weighted Market Readiness Score for every candidate based on their profile completeness, career depth, certifications, and skills  
-**So that** tiers (Bronze/Silver/Gold/Platinum) reflect true market fit rather than just activity level
+**I want to** compute a weighted Market Readiness Score for every candidate based on their profile completeness, career depth, certifications, skills, knowledge freshness, and progression signals  
+**So that** tiers (Bronze/Silver/Gold/Platinum) reflect true market fit rather than just activity level and the system can identify which readiness dimension needs support
 
 **Acceptance Criteria:**
 - Score is computed by summing all applicable points from the scoring model above
 - Unverified skills contribute **0** points to Market Readiness and profile strength signals; only `VERIFIED` skills contribute skill points
 - Score and tier persisted on `Applicant` as `marketReadinessScore` and `marketReadinessTier`
-- Recalculated weekly (extending the existing `CandidateClassScheduler`) and on demand when a profile section is updated (event-driven — trigger on goal/certification/experience save)
+- Candidate also stores persistent dimensional scores for `profileReadinessScore`, `skillsReadinessScore`, `certificationReadinessScore`, `experienceReadinessScore`, `knowledgeFreshnessScore`, and `growthProgressionScore`
+- The system can rank the candidate's weakest readiness dimension and surface a targeted recommendation or support action
+- Recalculated weekly (extending the existing `CandidateClassScheduler`) and on demand when a profile section is updated (event-driven — trigger on goal/certification/experience/skill/assessment save)
 - `CandidateSearchResultDto` returns `marketReadinessTier` + `marketReadinessScore` in place of (or alongside) the old `candidateClass`
 - `PublicLivingCvDto` returns the tier and score — no PII
 - All existing `CandidateClassBadgeComponent` usages updated to display the new four tiers (Bronze/Silver/Gold/Platinum)
@@ -151,6 +407,32 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 ---
 
+#### US-P1a: Domain-Specific Readiness Subscores Are Persisted and Exposed
+
+**As a** product team and supporting candidate experience team  
+**I want to** persist separate score fields for every readiness dimension  
+**So that** we can identify where a candidate is weaker, guide them to the next meaningful action, and avoid treating all readiness gaps as a single undifferentiated total
+
+**Acceptance Criteria:**
+- `Applicant` stores independent subscore fields for each readiness dimension: `profileReadinessScore`, `skillsReadinessScore`, `certificationReadinessScore`, `experienceReadinessScore`, `knowledgeFreshnessScore`, and `growthProgressionScore`
+- The umbrella `marketReadinessScore` remains the total derived score, but is not treated as the only meaningful signal
+- The system can determine the candidate's lowest-performing domain at a glance and show it in candidate admin or dashboard tooling
+- A candidate-facing “next best action” recommendation can reference the exact weak dimension (for example: “Your knowledge freshness is lagging; take a Java 21 assessment”)
+- Updates to a single domain trigger only the corresponding subscore recalculation, and then re-aggregate the total score
+- Each domain is logged with a `MarketReadinessEvent` describing which dimension changed and the delta applied
+- This is explicitly part of the readiness model, not an optional analytics add-on
+
+**Backend changes required:**
+- Extend `Applicant` with per-dimension score fields and corresponding migration
+- Add dimension-aware recalculation hooks in `MarketReadinessCalculator` and candidate update events
+- Add domain-aware scoring event payloads so admin tooling can see which section changed
+- Update candidate dashboard / recruiter admin surfaces to surface the weakest readiness dimension for intervention
+
+**Phase:** Phase 2  
+**Dependencies:** US-P1
+
+---
+
 #### US-P2: Candidate Can View Their Market Readiness Score Breakdown ✅
 
 **As a** candidate  
@@ -158,15 +440,19 @@ Candidates self-select a persona that signals their intent to the system and to 
 **So that** I understand exactly what is contributing to my tier and what I need to do to level up
 
 **Acceptance Criteria:**
+- `/career-development/market-readiness` presents the full readiness model, not a single flat number: the page must display all contributing dimensions as separate, comparable blocks (profile, skills, certifications, experience, knowledge freshness, and growth progression)
+- Each dimension is shown with its own score, percentage, status indicator, and short explanation of what is driving it; the weakest dimension is highlighted as the primary improvement opportunity
 - Score breakdown page shows each scoring category (Profile, Career Depth, Certifications, Skills, Experience) with points earned vs maximum possible
 - Progress bar toward next tier threshold
 - Actionable "Next Steps" panel: top 3 actions that would gain the most points (e.g. "Add your salary expectation: +100 pts", "Upload your AWS Certification: +500 pts")
 - Score updates in near real-time when candidate updates their profile. This is still being reevaluated: a short 30s polling fallback on this page may be kept while backend recalculation remains asynchronous or cross-device updates are still possible, but the final design may instead use a save-triggered refresh, websocket updates, or another event-driven mechanism. This is a pragmatic startup trade-off and should be revisited when the platform scales and the extra polling cost becomes material, and the cost impact must be included in the monetization model for whichever option is chosen.
 - "Points History" section: recent events that triggered score changes (e.g. "Certification added — +500 pts")
+- The page must visually separate the umbrella score from the sub-dimension scores so the candidate can understand both the total and the specific area needing attention
 
 **Components to Create:**
 - `MarketReadinessScoreComponent` (`candidate/market-readiness/market-readiness-score/`) — tier badge, total score, progress bar to next tier
-- `ScoreBreakdownComponent` (`candidate/market-readiness/score-breakdown/`) — per-category breakdown with earned vs max
+- `ScoreBreakdownComponent` (`candidate/market-readiness/score-breakdown/`) — per-category breakdown with earned vs max, including six domain cards for the full readiness model
+- `ReadinessDimensionCardComponent` (`candidate/market-readiness/readiness-dimension-card/`) — one card per dimension with score, percentage, status, and recommendation
 - `NextStepsRecommendationComponent` (`candidate/market-readiness/next-steps/`) — top 3 actionable point gains
 - `PointsHistoryComponent` (`candidate/market-readiness/points-history/`) — recent scoring events
 
@@ -227,24 +513,24 @@ Candidates self-select a persona that signals their intent to the system and to 
 **So that** I have a clear, structured path to becoming market-ready for that role
 
 **Acceptance Criteria:**
-- Candidate selects a target role (e.g. "Senior Software Engineer", "VP of Marketing") from a searchable list
-- Candidate can also access the role-fit modal directly from `/jobs/opportunities` on a job card or opportunity detail view, then run a fit analysis against their current Living CV
-- Exact product flow: **view posted role → compare profile → review gap → accept or decline growth plan → only then active queue starts**
-- System generates a **career pathway** based on market data for that role:
+- ✅ Candidate selects a target role (e.g. "Senior Software Engineer", "VP of Marketing") from a searchable list
+- ✅ Candidate can also access the role-fit modal directly from `/jobs/opportunities` on a job card or opportunity detail view, then run a fit analysis against their current Living CV
+- ✅ Exact product flow: **view posted role → compare profile → review gap → accept or decline growth plan → only then active queue starts**
+- ✅ System generates a **career pathway** based on market data for that role:
   - Required skills
   - Common certifications
   - Expected portfolio pieces / proof types
   - Typical experience gaps vs candidate's current Living CV
-- Candidate must explicitly accept the pathway before it becomes their active improvement queue; activation is opt-in, never forced
-- Candidate can customise the career pathway:
+- ✅ Candidate must explicitly accept the pathway before it becomes their active improvement queue; activation is opt-in, never forced
+- ☐ Candidate can customise the career pathway:
   - Check off items already completed (auto-detected where possible from Living CV)
   - Re-order steps by personal timeline
   - Add custom goals alongside system-generated steps
-- Completing goals in the active queue contributes to both **Market Readiness points** and **profile strength**; only valid, verified evidence counts toward these totals
-- Activating the career pathway awards **+50 pts**
-- career pathway is visible on the candidate's Living CV (public — shows progress % to recruiters)
-- Only one active career pathway at a time; previous career pathways archived
-- If the candidate declines the recommendation, the role-fit analysis remains available for review but no active improvement queue is created until they opt in
+- ✅ Completing goals in the active queue contributes to both **Market Readiness points** and **profile strength**; only valid, verified evidence counts toward these totals
+- ✅ Activating the career pathway awards **+50 pts**
+- ✅ career pathway is visible on the candidate's Living CV (public — shows progress % to recruiters)
+- ✅ Only one active career pathway at a time; previous career pathways archived
+- ☐ If the candidate declines the recommendation, the role-fit analysis remains available for review but no active improvement queue is created until they opt in
 
 **Components to Create:**
 - `PathwaySelectorComponent` (`candidate/career-pathway/career pathway-selector/`) — searchable role picker
@@ -281,11 +567,11 @@ Candidates self-select a persona that signals their intent to the system and to 
 | Maintain a 3-week career-building streak (log progress weekly) | +40 |
 
 **Acceptance Criteria:**
-- Points are awarded automatically when a career pathway step is marked complete with valid proof
-- Skill assessment completion triggers +150 pts (assessment must be anonymous and system-backed — see US-P8)
-- 3-week streak: system tracks weekly career pathway activity; awards +40 pts on the 3rd consecutive week; resets if a week is missed
-- All point events are logged in `MarketReadinessEvent` table
-- Score and tier recalculated immediately after each award
+- ✅ Points are awarded automatically when a career pathway step is marked complete with valid proof
+- ✅ Skill assessment completion triggers +150 pts (assessment must be anonymous and system-backed — see US-P8)
+- ☐ 3-week streak: system tracks weekly career pathway activity; awards +40 pts on the 3rd consecutive week; resets if a week is missed
+- ✅ All point events are logged in `MarketReadinessEvent` table
+- ✅ Score and tier recalculated immediately after each award
 
 **Backend changes required:**
 - `PathwayPointsAwardService` — evaluates proof type on step completion, dispatches correct point event
@@ -395,6 +681,8 @@ Candidates self-select a persona that signals their intent to the system and to 
 
 #### US-AI1: Reusable AI Generation Layer for Growth Guidance, Challenges and Assessments
 
+**Status:** ✅ Shared foundation already delivered in the ML backlog (`US-ML12`–`US-ML15`). This product-level story is the dependent integration point for candidate growth features; it is not a separate missing build.
+
 **As a** platform
 **I want to** generate role-fit advice, challenge suggestions, assessment content, and active guidance from a single reusable AI-content layer
 **So that** candidate growth features stay consistent, governable, and reusable across goals, challenges, pathways and freshness assessments instead of each feature building its own prompt logic
@@ -438,50 +726,83 @@ Candidates self-select a persona that signals their intent to the system and to 
 #### US-P8: System Generates Knowledge Freshness Assessments
 
 **As a** candidate  
-**I want to** take anonymous, system-generated assessments on new technology releases  
-**So that** I can demonstrate I am keeping pace with the market and earn Active Excellence points
+**I want to** receive relevant, time-bound knowledge checks on the technologies and skills I am expected to keep current  
+**So that** I can demonstrate market freshness and earn Active Excellence points without relying on static self-declared experience
+
+This story is about currentness, not proof. It is distinct from the Living CV “Verify” button, which is the skill-verification flow used to establish trusted capability. US-P8 focuses on whether a candidate’s knowledge is still current for the market, based on new releases, emerging standards, and role-specific expectations.
 
 **Acceptance Criteria:**
-- System generates assessments triggered by new technology releases (e.g. new Java LTS, new AWS certification track, new framework version)
-- Assessments are **anonymous** — results are not linked to candidate identity externally; they are linked only to the candidate's Living CV internally
-- Passing an assessment awards **+250 Active Excellence points** (secondary score, not main Market Readiness Score)
-- Assessments are multiple-choice or short-answer; system-graded
-- Candidate sees assessment history: topic, date taken, score, points awarded
+- The system identifies candidate-relevant skill areas using structured candidate profile data, target-role context, verified skills, and current market/version signals before triggering an assessment (e.g. Java + Java 21, Spring Boot + release changes, AWS + certification relevance)
+- A rule-based matching layer decides whether a candidate should be prompted for a freshness assessment; AI is then used to generate or personalize the assessment content for that identified skill area, not to make the trust or validity decision itself
+- Assessments are scoped to a topic, technology, version, and role context
+- Passing an assessment awards **+250 Active Excellence points** (secondary score, not the main Market Readiness Score)
+- Each assessment has a validity window; after the configured period, the result is no longer considered fresh and must be superseded by a newer assessment on the same topic
+- Candidate sees assessment history: topic, date taken, score, validity status, and points awarded
 - Assessments are accessible from a "Stay Current" section on the candidate dashboard
-- Admin can create and publish new assessment topics (see Admin Epic)
-- Each assessment has a validity window — after X months, a newer assessment on the same topic supersedes the points
+- Admin can create and publish new assessment topics and templates through the assessment library (see Admin Epic)
+- AI may be used to draft assessment content, variants, and freshness prompts based on the skill and version context, but final publishing, matching, scoring, and expiry logic remain governed business rules
 
 **"Did You Know?" micro-questions:**
 - In addition to full multi-question assessments, admin can author lightweight single-question **"Did You Know?"** cards
-- These are fact-based awareness questions — not pass/fail assessments, but curiosity-spark moments (e.g. *"Did you know? Java 21 virtual threads reduce context-switch overhead by up to 95% vs platform threads. Which JEP introduced them? a) JEP 444 b) JEP 425 c) JEP 321"*)
+- These are fact-based awareness prompts — not proof-of-skill assessments, but quick freshness moments for current market knowledge
 - Answering correctly awards **+25 Active Excellence points** (small but stackable; wrong answers award 0 — no penalty)
-- A new "Did You Know?" card surfaces on the candidate dashboard each week (or when triggered by a relevant technology event)
+- A new "Did You Know?" card surfaces on the candidate dashboard each week or when triggered by a relevant technology event
 - Cards are dismissible but dismissed cards do not award points
-- Admin marks a question as `type: DID_YOU_KNOW` vs `type: FULL_ASSESSMENT` when authoring — they appear in different UI sections
-- "Did You Know?" cards can also be linked to challenge milestones as a lightweight knowledge pulse (completing the card counts as partial milestone progress)
+- Admin marks a question as `type: DID_YOU_KNOW` vs `type: FULL_ASSESSMENT`; they appear in different UI sections
 - Candidate streak: answering 4 consecutive weekly "Did You Know?" cards correctly awards a **+100 bonus streak**
 
 **Components to Create:**
 - `AssessmentCentreComponent` (`candidate/assessments/assessment-centre/`) — list of available full assessments + "Did You Know?" card stack; "Stay Current" section
-- `AssessmentRunnerComponent` (`candidate/assessments/assessment-runner/`) — multi-step question flow, anonymous submission
-- `DidYouKnowCardComponent` (`candidate/assessments/did-you-know-card/`) — single-question flip card with fact reveal on answer; stackable in a carousel on the dashboard
-- `AssessmentHistoryComponent` (`candidate/assessments/assessment-history/`) — completed assessments + answered DYK cards, scores, Active Excellence points earned
+- `AssessmentRunnerComponent` (`candidate/assessments/assessment-runner/`) — multi-step question flow, anonymous submission, freshness scoring
+- `DidYouKnowCardComponent` (`candidate/assessments/did-you-know-card/`) — single-question fact card with reveal; stackable in a carousel on the dashboard
+- `AssessmentHistoryComponent` (`candidate/assessments/assessment-history/`) — completed assessments + answered DYK cards, scores, validity status, Active Excellence points earned
 
 **Backend changes required:**
 - New entity: `Assessment (id, topic, technology, version, type [FULL_ASSESSMENT | DID_YOU_KNOW], questions[], passMark, validityMonths, publishedAt, active)`
-- New entity: `AssessmentQuestion (id, assessmentId, questionText, funFact, options[], correctAnswer, points)`  ← `funFact` field: the explanation revealed after answering a DYK card
-- New entity: `CandidateAssessmentResult (id, candidateId, assessmentId, score, passed, takenAt, excellencePointsAwarded)`
+- New entity: `AssessmentQuestion (id, assessmentId, questionText, funFact, options[], correctAnswer, points)`
+- New entity: `CandidateAssessmentResult (id, candidateId, assessmentId, score, passed, takenAt, validityUntil, excellencePointsAwarded)`
 - New entity: `CandidateDYKAnswer (id, candidateId, questionId, answeredCorrectly, answeredAt, pointsAwarded)` — tracks individual DYK card answers + streak calculation
-- `GET /api/assessments/did-you-know/current` — this week's unanswered DYK card(s) for the candidate
+- `GET /api/assessments/did-you-know/current` — current unanswered DYK card(s) for the candidate
 - `POST /api/assessments/did-you-know/{questionId}/answer` — submit answer; response includes correct answer, funFact, points awarded, streak count
 - `GET /api/assessments` — available assessments for candidate
-- `POST /api/assessments/{assessmentId}/submit` — submit answers, get result + Active Excellence points
-- `GET /api/candidates/me/assessments` — candidate's assessment history
+- `POST /api/assessments/{assessmentId}/submit` — submit answers, get result + Active Excellence points and freshness status
+- `GET /api/candidates/me/assessments` — candidate's assessment history including validity status
 - Active Excellence score updated on pass — stored as `activeExcellenceScore: int` on `Applicant`
-- Admin endpoints (see Admin Epic below)
+- Admin endpoints for library creation, review, and publish workflow
 
 **Phase:** Phase 3  
-**Dependencies:** US-P1 (Active Excellence score exists on Applicant), US-AI1 (shared generation layer for assessment content and freshness prompts)
+**Dependencies:** US-P1 (Active Excellence score exists on Applicant), US-AI1 (shared generation layer for assessment content and freshness prompts), US-P9 (admin-managed assessment/library governance)
+
+**Design note:** US-P8 should not be implemented as a generic AI quiz. The candidate-to-assessment matching is driven by structured profile data and market/version signals; AI is used to generate or personalize the content, while admin review and deterministic rules control scoring, recency, expiry, and points. The Living CV Verify button remains a separate skill-verification flow and should not be conflated with US-P8.
+
+#### US-P8a: Skill Verification Question Bank & Assessment Instance Generation
+
+**As a** platform owner and admin  
+**I want to** maintain a governed question bank for skill verification and freshness assessments  
+**So that** candidates can complete randomized, versioned assessments without sharing answers while still producing trusted evidence for their profile and pathway guidance
+
+**Acceptance Criteria:**
+- Questions are stored in a reusable bank keyed by skill, topic, technology version, difficulty, and assessment type
+- Questions are not stored as candidate-specific records; they live in a shared library that is published and governed by admin controls
+- A candidate receives a per-attempt assessment instance generated from the bank, with randomized question selection and randomized option ordering
+- The system never exposes the full answer key to the client; scoring and validation remain server-side
+- Each assessment instance is versioned and linked to the relevant skill or freshness context
+- A skill verification result and a freshness assessment result can reuse the same question-bank structure but follow different validity and trust rules
+- AI may draft or refine question variants, but admin review and publish approval are required before they are active
+- The bank supports both verification and freshness use cases without leaking questions or answers across candidates
+
+**Backend changes required:**
+- New entity: `AssessmentQuestionBankItem` (skill, topic, version, difficulty, active, approvedAt, createdBy, tags)
+- New entity: `AssessmentTemplate` (template metadata, publication status, assessment type, skill/topic/version, questionCount, validity rules)
+- New entity: `AssessmentInstance` (candidateId, templateId, randomized question set, startedAt, completedAt, score, outcome)
+- `POST /api/assessments/templates` — create and publish a governed assessment template
+- `POST /api/assessments/instances/generate` — generate a candidate-specific instance from a published template
+- `POST /api/assessments/instances/{instanceId}/submit` — evaluate and record the candidate result
+- `GET /api/assessments/templates/{skill}` — retrieve approved templates for a relevant skill area
+
+**Dependencies:** US-P8, US-P9, US-P10, US-AI1
+
+**Design note:** This is the infrastructure story that makes the user-facing verification/freshness flow fair and safe. The shared pathway library remains common and reusable, while the assessment layer produces randomized per-candidate attempts so answer sharing is prevented and trust remains auditable.
 
 ---
 
@@ -722,7 +1043,10 @@ The Goals page is not a generic to-do list; it is the operational action layer o
 - **US-P8 / US-P10 / US-P14** — knowledge freshness and verification when the candidate needs trusted proof
 
 **Implementation note:**
-This is the canonical candidate growth flow for a role they do not currently qualify for, and it should be treated as the end-to-end user journey behind the pathway engine rather than as a separate disconnected feature.
+- When the interaction-driven weak-point flow or candidate role-gap CTA is implemented, it must reuse the source-of-truth contract from **US-ROLE-FOCUS-ACTION-01** instead of inventing a local, generic remediation action.
+- The action payload is authoritative: `sourceDomain` and `actionType` determine the real next step, and any interaction-only wording must resolve to the same typed action model before it becomes user-visible.
+- This keeps the action flow consistent across direct role-fit diagnosis, job-spec analysis, and the candidate-facing weakness panel.
+- This is the canonical candidate growth flow for a role they do not currently qualify for, and it should be treated as the end-to-end user journey behind the pathway engine rather than as a separate disconnected feature.
 
 ---
 
@@ -775,16 +1099,16 @@ This is the canonical candidate growth flow for a role they do not currently qua
 - ✅ On passing (`score >= passMark`): the skill's `verificationStatus` is set to `VERIFIED`, `verifiedAt` is recorded, and the Market Readiness Score is recalculated — the skill contributes 200 pts instead of 0 pts
 - ✅ On failing: the skill remains `UNVERIFIED`; the candidate may retake after a configurable cooldown (default: 24 hours)
 - ✅ A `SkillVerifiedEvent` is published → triggers a partial Market Readiness Score recalculation (same event-driven hook as `CertificationSavedEvent`)
-- ✅ The Skills section of the Living CV displays a **✓ Verified** badge on verified skills; unverified skills show a faint **"Unverified"** label with the "Verify" CTA
-- ✅ Assessment results are **not exposed externally** — recruiters see the ✓ badge only; the underlying score and pass mark are internal
+- ✅ The Skills section of the Living CV shows a red **"Verify"** pill while a skill is unverified, and a green **"Verified"** text label with no background pill after a successful pass
+- ✅ Assessment results are **not exposed externally** — recruiters see the verified status only; the underlying score and pass mark are internal
 - ✅ Admin can create and manage `SKILL_VERIFICATION` assessments per skill tag in the existing `AssessmentManagementComponent` (US-P9 admin scope extended)
 
 **Components to Create:**
 - `SkillVerificationPromptComponent` (`candidate/skills/skill-verification-prompt/`) — post-save inline prompt offering to start the verification test immediately
-- `SkillVerificationBadgeComponent` (`shared/components/skill-verification-badge/`) — ✓ Verified / Unverified label shown on skill chips across the Living CV and candidate cards
+- `SkillVerificationBadgeComponent` (`shared/components/skill-verification-badge/`) — red Verify action pill before completion; green text-only **Verified** state after pass, with no filled pill background
 
 **Components to Update:**
-- `SkillsComponent` — show `SkillVerificationBadgeComponent` per skill; add "Take Verification Test" action on unverified skills
+- `SkillsComponent` — show `SkillVerificationBadgeComponent` per skill; unverified skills use a red "Verify" pill action, verified skills show green text-only **Verified** with no background pill
 - `AssessmentRunnerComponent` (US-P8) — reuse for skill verification flow; pass `assessmentType: SKILL_VERIFICATION` and `skillId` as context
 - `AssessmentManagementComponent` (US-P9) — extend to support `type: SKILL_VERIFICATION` with a `linkedSkillTag` field
 
@@ -952,10 +1276,23 @@ This is the canonical candidate growth flow for a role they do not currently qua
 |-------|-------|--------|--------------|------------------|--------|
 | **US 1.11** | Trust messaging & onboarding tutorial | 6 | US 1.3a, US 1.2 | 0.5 sprint | Planned |
 | **US 1.5** | Privacy / visibility toggles | 6 | US 1.3, US 1.2, US 1.3a | 1 sprint | Planned |
-| **US-AI1** | Reusable AI generation layer for growth guidance, challenges and assessments | Shared foundation | US-I12a, US-I12b, US-P1 | 1 sprint | Planned |
+| **US-AI1** | Reusable AI generation layer for growth guidance, challenges and assessments | Shared foundation | US-I12a, US-I12b, US-P1 | 1 sprint | ✅ Done via ML foundation (`US-ML12`–`US-ML15`) |
 | **US-C3** | System Issues Vitality-Style Goal Challenges to Candidates | 7 | US 1.3, US 1.4, US-C2, US-AI1 | 1.5 sprints | ✅ Done |
 | **US-P1** | Market Readiness Score & Tier engine | 8 | US 1.4, US-C3 | 2 sprints | ✅ Done |
+| **US-P1a** | Persisted per-dimension readiness subscores and weakest-domain detection | 8 | US-P1, US-MR-GUIDANCE-01 | 0.5 sprint | ✅ Done — per-dimension breakdowns and the weakest category are persisted in the backend contract and surfaced in the candidate market-readiness response |
+| **US-MR-NARRATIVE-01** | Deterministic narration for readiness guidance and score trend storylines | 8 | US-P1, US-P1a, US-MR-GUIDANCE-01 | 0.5 sprint | Planned — narrative family selection, trend derivation, and master-data template rules remain to be formalized |
+| **US-SKILL-ROLE-01** | Skills derive from job experience and role linkage instead of duplicated manual inputs | 8 | US-P1, US-P10, US-P9 | 0.5 sprint | Planned — role-derived skill evidence, aggregation rules, and provenance handling need final product confirmation before implementation |
+| **US-SKILL-VERIFY-01** | Shared skill-verification bank derived from candidate evidence and reused centrally | 8 | US-P1, US-P10, US-P9 | 0.5 sprint | Planned — shared skill library and candidate evidence lineage remain to be formalized as a reusable verification model |
+| **US-ROLE-FOCUS-AGG-01** | Candidate-level weaknesses and focus areas aggregate across skills, goals, scans, and readiness evidence | 8 | US-P1, US-P1a, US-P2, US-SKILL-ROLE-01, US-SKILL-VERIFY-01, US-I12e | 0.5 sprint | 🟡 In progress — the live panel contract is wired, but the canonical candidate-level aggregation model and automatic refresh rules remain the remaining maturity gap |
+| **US-ROLE-FOCUS-ACTION-01** | Domain-aware weakness actions create real remediation work and map to the source gap | 8 | US-ROLE-FOCUS-AGG-01, US-I12d-ACTION, US-P4, US-P5 | 0.5 sprint | ✅ Done — the action model is persisted and mapped by real source domain; remaining UI route wiring remains follow-up, but the source-of-truth layer is complete |
+| **US-MR-CORE-01** | Skill verification updates the core skills subtotal | 8 | US-P1, US-P10 | 0.25 sprint | ✅ Done |
+| **US-MR-CORE-02** | Certification changes update the certification subtotal | 8 | US-P1 | 0.25 sprint | ✅ Done |
+| **US-MR-FRESHNESS-01** | Technology feature mastery assessment updates knowledge freshness | 12 | US-P1, US-P8 | 0.5 sprint | ✅ Done — the applicant-level knowledge freshness score is persisted and recalculated through the market-readiness pipeline |
+| **US-MR-GROWTH-01** | Goal completion updates growth progression inside market readiness | 10 | US-P1, US-P4 | 0.5 sprint | ✅ Done — completed goal progress is persisted as the growth-progression subtotal and fed into readiness recalculation |
+| **US-MR-GROWTH-02** | Challenge completion updates streak and momentum within market readiness | 10 | US-P1, US-C3 | 0.5 sprint | ✅ Done |
+| **US-MR-GUIDANCE-01** | Guidance snapshot invalidates when the underlying readiness state changes | 8 | US-P1, US-P2, backend guidance refresh | 0.5 sprint | ✅ Done — cached guidance is reused only when the score version matches; stale snapshots regenerate and fall back deterministically when generation is unavailable |
 | **US-P2** | Candidate score breakdown + next steps | 8 | US-P1 | 1 sprint | ✅ Done |
+| **US-P2a** | /career-development/market-readiness shows all readiness dimensions as separate cards and improvement signals | 8 | US-P1, US-P1a, US-MR-GUIDANCE-01 | 0.5 sprint | ✅ Done — the page exposes the full readiness matrix with the weakest domain and highest-impact next-step signals |
 | **US-P3** | Talent Personas (Passive/Warm/Active) | 9 | US 1.5, US 1.11 | 1 sprint | ✅ Done |
 | **US-P4** | System-Guided Career Pathway activation | 10 | US-P1, US-C3, US-AI1 | 2 sprints | In progress — accept/decline gate and active queue state are now part of the live flow; route + nav parity remains required for future additions |
 | **US-P5** | career pathway execution points + streak | 10 | US-P4, US-P1 | 0.5 sprint | Planned |
@@ -975,8 +1312,9 @@ This is the canonical candidate growth flow for a role they do not currently qua
 - “Planned” means backlog-ready and ready for implementation in the next sprint sequence.
 - “In progress” includes the diagnosis-first route from the opportunities page into the role-fit assessment; the active improvement queue remains gated behind explicit candidate acceptance.
 - The current implementation now persists the explicit accept/decline decision and prevents a forced queue from being created after a decision has been recorded.
+- The market-readiness guidance cache is now stable: a valid snapshot is reused only when the underlying score version matches, and stale snapshots regenerate with deterministic fallback behaviour when generation output is unavailable.
+- The readiness breakdown now exposes per-dimension scores and the weakest category as first-class data, and the candidate page presents that live matrix in the core market-readiness view.
 - Any future route addition must be mirrored in both the left navigation drawer and the recruitment rail so the feature remains discoverable and consistent with the app navigation model.
-- “In progress” means the design and product flow are approved and the team is implementing the foundation.
 - “Done” reflects the accepted scope completed in the current product plan; any deferred follow-up remains explicitly called out as a separate item.
 
 ---

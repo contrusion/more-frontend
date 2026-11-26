@@ -63,7 +63,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'Leads',
       description: 'Track every recruiter conversation and next step across channels.',
-      icon: 'clipboard',
+      icon: 'pi pi-clipboard',
       route: '/interactions',
       color: '#0ea5e9',
       roles: ['APPLICANT', 'RECRUITER']
@@ -71,7 +71,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'Overview',
       description: 'Platform-wide health metrics and KPI dashboard',
-      icon: 'grid',
+      icon: 'pi pi-th-large',
       route: '/admin/dashboard',
       color: '#0ea5e9',
       roles: ['MO_ADMIN']
@@ -79,7 +79,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'User Management',
       description: 'Browse, search and manage all platform users',
-      icon: 'users',
+      icon: 'pi pi-users',
       route: '/admin/users',
       color: '#0ea5e9',
       roles: ['MO_ADMIN']
@@ -87,7 +87,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'Email Classification',
       description: 'Configure and publish the labels and prompt used to classify incoming emails',
-      icon: 'sparkles',
+      icon: 'pi pi-send',
       route: '/admin/ml/classification/email',
       color: '#0ea5e9',
       roles: ['MO_ADMIN']
@@ -95,7 +95,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'ML Review',
       description: 'Review messages the classifier could not label to improve the model',
-      icon: 'clipboard',
+      icon: 'pi pi-clipboard',
       route: '/admin/ml-unknown-review',
       color: '#0ea5e9',
       roles: ['MO_ADMIN']
@@ -103,7 +103,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'Job Opportunities and Applications',
       description: 'Manage job postings and track applications',
-      icon: 'briefcase',
+      icon: 'pi pi-briefcase',
       route: '/jobs',
       color: '#0ea5e9',
       roles: ['APPLICANT']
@@ -111,7 +111,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'Job Ads',
       description: 'Post and manage job advertisements to attract matched candidates from the pool.',
-      icon: 'briefcase',
+      icon: 'pi pi-briefcase',
       route: '/recruiter/job-ads',
       color: '#0ea5e9',
       roles: ['RECRUITER']
@@ -119,7 +119,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'Talent Search',
       description: 'Search the full registry for candidates beyond the role-specific shortlist, including unclassified applicants.',
-      icon: 'search',
+      icon: 'pi pi-search',
       route: '/search',
       color: '#0ea5e9',
       roles: ['RECRUITER']
@@ -127,31 +127,39 @@ export class HomeComponent implements OnInit, OnDestroy {
     {
       title: 'Candidate Pool',
       description: 'Review the role-specific shortlist of best-matching candidates built from the current job fit data.',
-      icon: 'users',
+      icon: 'pi pi-users',
       route: '/recruiter/candidates',
       color: '#0ea5e9',
       roles: ['RECRUITER']
     },
     {
-      title: 'Career Development',
-      description: 'Track goals, log milestones, and showcase proof—every step strengthens your Living CV, builds trust, and earns your class badge as you evolve.',
-      icon: 'sparkles',
-      route: '/career-development',
+      title: 'Living CV',
+      description: 'Keep your profile current with verified skills, role history, and proof of momentum across your career story.',
+      icon: 'pi pi-id-card',
+      route: '/career-development/living-cv',
       color: '#0ea5e9',
       roles: ['APPLICANT']
     },
     {
-      title: 'Career Pathways',
-      description: 'Browse reviewed role-transition templates and subscribe to the pathway that fits your next move.',
-      icon: 'map',
-      route: '/career-development/pathways',
+      title: 'Goals',
+      description: 'Set and track your development goals, milestones, and growth actions across your next career move.',
+      icon: 'pi pi-bullseye',
+      route: '/career-development/goals',
+      color: '#0ea5e9',
+      roles: ['APPLICANT']
+    },
+    {
+      title: 'Market Readiness',
+      description: 'Review your score breakdown, weak domains, and the clearest next moves to improve your market position.',
+      icon: 'pi pi-chart-line',
+      route: '/career-development/market-readiness',
       color: '#0ea5e9',
       roles: ['APPLICANT']
     },
     {
       title: 'Settings',
       description: 'Manage your account and preferences',
-      icon: 'settings',
+      icon: 'pi pi-cog',
       route: '/settings',
       color: '#0ea5e9'
     }

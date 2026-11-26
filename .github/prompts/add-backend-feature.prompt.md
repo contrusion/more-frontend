@@ -41,3 +41,10 @@ Create the following files under `more-api/src/main/java/za/co/contrusion/apis/m
    - Extends `RuntimeException`
 
 Also check [more-api/src/main/resources/db/migration/](../more-api/src/main/resources/db/migration/) and note the next available migration version, but do NOT create the migration file — prompt the user to run `/create-flyway-migration` separately.
+Status marker rules (mandatory):
+1. Use symbol-first status markers, not checkbox labels, for story/ticket state:
+   - `?` for implemented/completed
+   - `?` for in progress/deferred/partial
+   - `[ ] Not started` for pending acceptance criteria items
+2. Do not write status text in this format: `[x] Implemented (...)`.
+3. When updating existing acceptance criteria from completed work, prefer `?` phrasing aligned with surrounding document style.

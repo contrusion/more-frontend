@@ -223,6 +223,26 @@ Track smart and dumb component decomposition work in the same structure used by 
 - Reusable components must live in shared/components only when consumed by more than one feature branch.
 - Feature-specific dumb components stay in their feature folders.
 
+### Temporary Budget Exception: Interactions Component Layout
+
+### Context
+The interactions page currently exceeds the Angular size budget due to a large, monolithic component stylesheet and mixed responsibilities in the container. The project budget is being temporarily relaxed to allow continued delivery while the UI is decomposed into smaller, focused sections.
+
+### Temporary exception
+- Current policy: allow a temporary budget overrun for the interactions page while decomposition work is underway.
+- This is a deliberate exception, not a permanent target state.
+- The overrun must be removed as part of the component decomposition work tracked in US-TD-UI-01 and related UI debt items.
+
+### Required follow-up actions
+1. Split the interactions page into smaller smart/presentational sections.
+2. Move modal shells, insight panels, and thread detail sections into dedicated child components.
+3. Reduce CSS scope and eliminate oversized page-level declarations.
+4. Re-run the Angular build and revert the temporary budget increase once the component footprint is back within target budget.
+
+### Reversion gate
+- Once the interactions page has been decomposed according to US-TD-UI-01, the build budget should be restored to the original threshold.
+- Budget exceptions must not remain in place after the component splitting is complete.
+
 ### 4.1 User Stories
 
 #### US-TD-UI-01: Split Interactions Container into Smart + Presentational Sections

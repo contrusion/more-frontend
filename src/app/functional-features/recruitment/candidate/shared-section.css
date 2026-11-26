@@ -275,8 +275,50 @@
   color: #0369a1;
 }
 .tag--muted { background: #f1f5f9; color: #94a3b8; }
-.tag--verified { background: #dcfce7; color: #15803d; }
+.tag--verified { background: transparent; color: #15803d; }
 .tag--category { background: #f3e8ff; color: #7e22ce; }
+
+.btn-verify {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 5.5rem;
+  min-height: 1.9rem;
+  background: #e11d48;
+  color: #fff;
+  border: 1px solid #e11d48;
+  border-radius: 9999px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+.btn-verify:hover {
+  background: #be123c;
+  border-color: #be123c;
+  transform: translateY(-1px);
+}
+
+.verified-text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 5.5rem;
+  min-height: 1.9rem;
+  color: #15803d;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: transparent;
+  border-radius: 9999px;
+  padding: 0.1rem 0.5rem;
+}
+
+.verified-text .pi {
+  font-size: 0.7rem;
+  line-height: 1;
+}
 
 .proficiency { font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 9999px; }
 .proficiency--beginner    { background: #fef9c3; color: #a16207; }

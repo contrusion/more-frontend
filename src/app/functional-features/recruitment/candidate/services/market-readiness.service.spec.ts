@@ -22,6 +22,8 @@ describe('MarketReadinessService', () => {
     roleFitFallbackUsed: false,
     weakPointFallbackUsed: false,
     guidanceFallbackUsed: false,
+    guidanceStatus: 'READY',
+    weakestCategory: null,
     categories: [
       { category: 'PROFILE', earnedPoints: 200, maxPoints: 300 },
       { category: 'CAREER_DEPTH', earnedPoints: 800, maxPoints: 2000 },

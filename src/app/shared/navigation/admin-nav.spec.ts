@@ -1,30 +1,36 @@
 import { ADMIN_PLATFORM_OPERATIONS_LINKS, getAdminRailLinks, ML_UNKNOWN_REVIEW_ROUTE } from './admin-nav';
 
 describe('admin-nav', () => {
-  it('lists classification and extraction tasks in the Platform Operations branch', () => {
+  it('lists classification, extraction, and assessment tasks in the Platform Operations branch', () => {
     const routes = ADMIN_PLATFORM_OPERATIONS_LINKS.map(link => link.route);
 
     expect(routes).toContain('/admin/ml/classification/email');
     expect(routes).toContain('/admin/ml/extraction/job-spec');
     expect(routes).toContain('/admin/ml/extraction/opportunity-email');
+    expect(routes).toContain('/admin/ml/assessment/knowledge-freshness');
+    expect(routes).toContain('/admin/ml/assessment/career-pathways');
+    expect(routes).toContain('/admin/ml/assessment/skill-verification');
     expect(routes).toContain(ML_UNKNOWN_REVIEW_ROUTE);
     expect(ML_UNKNOWN_REVIEW_ROUTE).toBe('/admin/ml-unknown-review');
     expect(ADMIN_PLATFORM_OPERATIONS_LINKS.find(link => link.route.endsWith('/classification/email'))?.group?.label).toBe('Classification');
     expect(ADMIN_PLATFORM_OPERATIONS_LINKS.find(link => link.route.endsWith('/extraction/job-spec'))?.group?.label).toBe('Data extraction');
+    expect(ADMIN_PLATFORM_OPERATIONS_LINKS.find(link => link.route.endsWith('/assessment/career-pathways'))?.group?.label).toBe('Assessment');
   });
 
-  it('shows only the Platform Operations pages in the rail for an ML task', () => {
+  it('shows only the active ML sub-branch for a classification task', () => {
     const routes = getAdminRailLinks('/admin/ml/classification/email').map(link => link.route);
 
     expect(routes).toEqual([
-      '/admin/companies',
-      '/admin/challenges',
-      '/admin/outreach-ml',
-      '/admin/ml/classification/email',
+      '/admin/ml/classification/email'
+    ]);
+  });
+
+  it('shows only the active ML sub-branch for an extraction task', () => {
+    const routes = getAdminRailLinks('/admin/ml/extraction/job-spec').map(link => link.route);
+
+    expect(routes).toEqual([
       '/admin/ml/extraction/job-spec',
-      '/admin/ml/extraction/opportunity-email',
-      ML_UNKNOWN_REVIEW_ROUTE,
-      '/interactions/events'
+      '/admin/ml/extraction/opportunity-email'
     ]);
   });
 
@@ -32,7 +38,7 @@ describe('admin-nav', () => {
     const routes = getAdminRailLinks('/admin/ml/classification/email', false).map(link => link.route);
 
     expect(routes).not.toContain('/interactions/events');
-    expect(routes).toContain(ML_UNKNOWN_REVIEW_ROUTE);
+    expect(routes).toEqual(['/admin/ml/classification/email']);
   });
 
   it('keeps the rail for pages nested under a branch page', () => {

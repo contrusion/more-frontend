@@ -718,7 +718,7 @@
       </p>
 
       <p class="take-note-draft-recipient" *ngIf="takeNoteDraft?.recipientEmail; else missingRecipient">
-        Recipient: <strong>{{ takeNoteDraft.recipientEmail }}</strong>
+        Recipient: <strong>{{ takeNoteDraft?.recipientEmail ?? 'Not available' }}</strong>
       </p>
       <ng-template #missingRecipient>
         <p class="take-note-draft-recipient warning">

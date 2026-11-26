@@ -41,5 +41,21 @@ describe('SkillsComponent', () => {
     const button = fixture.nativeElement.querySelector('[data-testid="verify-skill-btn"]');
     expect(button).toBeTruthy();
     expect(button.textContent).toContain('Verify');
+    expect(button.classList.contains('btn-verify')).toBeTrue();
+  });
+
+  it('should render verified skills as green text without a filled status pill', () => {
+    component.items = [{
+      ...component.items[0],
+      isVerified: true,
+      endorsementCount: 0,
+      includeInCv: true
+    }];
+    fixture.detectChanges();
+
+    const verifiedText = fixture.nativeElement.querySelector('.verified-text');
+    expect(verifiedText).toBeTruthy();
+    expect(verifiedText.textContent).toContain('Verified');
+    expect(fixture.nativeElement.querySelector('.tag--verified')).toBeNull();
   });
 });

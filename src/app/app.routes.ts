@@ -127,6 +127,43 @@ export const routes: Routes = [
               { path: '', redirectTo: 'job-spec', pathMatch: 'full' }
             ]
           },
+          {
+            path: 'assessment',
+            data: { breadcrumb: 'Assessment' },
+            children: [
+              {
+                path: 'knowledge-freshness',
+                data: { breadcrumb: 'Knowledge Freshness', family: 'KNOWLEDGE_FRESHNESS' },
+                loadComponent: () => import('./functional-features/admin/ml-prompt/ml-generation-prompts.component').then(m => m.MlGenerationPromptsComponent)
+              },
+              {
+                path: 'career-pathways',
+                data: { breadcrumb: 'Career Pathways', family: 'CAREER_PATHWAY' },
+                loadComponent: () => import('./functional-features/admin/ml-prompt/ml-generation-prompts.component').then(m => m.MlGenerationPromptsComponent)
+              },
+              {
+                path: 'skill-verification',
+                data: { breadcrumb: 'Skill Verification', family: 'SKILLS_VERIFICATION' },
+                loadComponent: () => import('./functional-features/admin/ml-prompt/ml-generation-prompts.component').then(m => m.MlGenerationPromptsComponent)
+              },
+              {
+                path: 'inquiry-email',
+                data: { breadcrumb: 'Inquiry Email', family: 'INQUIRY_EMAIL' },
+                loadComponent: () => import('./functional-features/admin/ml-prompt/ml-generation-prompts.component').then(m => m.MlGenerationPromptsComponent)
+              },
+              {
+                path: 'action-email',
+                data: { breadcrumb: 'Action Email', family: 'ACTION_EMAIL' },
+                loadComponent: () => import('./functional-features/admin/ml-prompt/ml-generation-prompts.component').then(m => m.MlGenerationPromptsComponent)
+              },
+              {
+                path: 'outbound-email',
+                data: { breadcrumb: 'Outbound Email', family: 'OUTBOUND_EMAIL' },
+                loadComponent: () => import('./functional-features/admin/ml-prompt/ml-generation-prompts.component').then(m => m.MlGenerationPromptsComponent)
+              },
+              { path: '', redirectTo: 'knowledge-freshness', pathMatch: 'full' }
+            ]
+          },
           { path: '', redirectTo: 'classification/email', pathMatch: 'full' }
         ]
       },

@@ -627,6 +627,12 @@
   border: 1px solid color-mix(in srgb, var(--color-success-border) 70%, var(--color-border-subtle));
 }
 
+.ai-guidance-badge--loading {
+  color: var(--color-info-text);
+  background: color-mix(in srgb, var(--color-info-bg) 70%, var(--color-surface));
+  border: 1px solid color-mix(in srgb, var(--color-info-border) 70%, var(--color-border-subtle));
+}
+
 .ai-guidance-panel__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

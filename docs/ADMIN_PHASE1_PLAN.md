@@ -396,44 +396,48 @@ The existing admin shell (`AdminComponent`) is already wired with a sidebar card
 >
 > **Growth-loop refinement:** these admin stories do not operate as isolated features. Together they form the candidate growth loop: knowledge freshness and skill verification create trusted, current evidence; market-readiness analytics diagnose weak points; the career pathway library turns those gaps into role-based progression; and the candidate-facing launch CTA turns diagnosis into action. This is the complete value chain for candidate development, not a set of unrelated admin tools.
 
-### US-A21 · Create & Manage Knowledge Freshness Assessments
+### US-A21 · Create & Manage Knowledge Assessment Bank
 **As** an admin  
-**I want** to author and publish knowledge assessments triggered by new technology releases  
-**So that** candidates can earn Active Excellence points and demonstrate market currency
+**I want** to create and publish a governed assessment bank for knowledge freshness and skill verification  
+**So that** candidates receive randomized, versioned assessments that remain current, auditable, and fair without sharing answers
 
 **Acceptance criteria:**
-- Admin can create an assessment: topic, technology, version, pass mark, validity period (months), question list, **type** (`FULL_ASSESSMENT` / `DID_YOU_KNOW`)
-- For `FULL_ASSESSMENT`: each question has question text, up to 5 options, correct answer, point value. Multi-question; pass/fail graded; awards +250 Active Excellence points on pass
-- For `DID_YOU_KNOW`: single-question awareness card. Each question has a `funFact` field (the explanation revealed to the candidate after they answer — correct or not). Awards +25 Active Excellence points for a correct answer. No pass/fail; no penalty for wrong answers
-- Assessment status: Draft / Published / Retired — only Published assessments are visible to candidates
-- Publishing a `FULL_ASSESSMENT` notifies all candidates with relevant skills (via skill-match on Living CV); publishing a `DID_YOU_KNOW` card queues it for the next weekly card rotation
-- Retiring an assessment marks existing results as historical (points are retained)
-- Admin can preview an assessment before publishing (for DYK cards: preview shows the flip-card UX with funFact reveal)
-- Table of all assessments with: topic, technology, version, type, published date, total attempts, pass rate (full assessments) / answer rate + correct % (DYK cards)
+- Admin can create assessment templates by skill, topic, technology version, difficulty, and assessment type
+- Templates are stored in a shared assessment bank, not in candidate-specific records
+- Templates support both `FULL_ASSESSMENT` and `DID_YOU_KNOW` flows
+- Candidate attempts are generated as randomized assessment instances from the bank; question order and option order are shuffled per candidate attempt
+- The answer key and scoring remain server-side; the client never receives the full answer set
+- Assessment status: Draft / Published / Retired — only Published templates are available to candidates
+- Publishing a `FULL_ASSESSMENT` triggers a freshness or verification flow for the relevant candidate skill area; publishing a `DID_YOU_KNOW` card queues it for the next card rotation
+- Retiring a template marks existing results as historical without deleting the evidence trail
+- Admin can preview a template before publishing, including the flip-card UX for DYK cards
+- Table of all templates with: topic, technology, version, type, published date, total attempts, pass rate / answer rate + correct %
 
 **Components to Create:**
 - `AssessmentManagementComponent` (`admin/assessments/`) — list with status filter; create/edit/retire actions
-- `AssessmentEditorComponent` (`admin/assessments/editor/`) — form for topic, questions, pass mark, validity
+- `AssessmentEditorComponent` (`admin/assessments/editor/`) — form for topic, questions, pass mark, validity, and assessment type
 
-**Backend:** `GET/POST /api/admin/assessments`, `PUT /api/admin/assessments/{id}`, `PATCH /api/admin/assessments/{id}/status`
+**Backend:** `GET/POST /api/admin/assessments`, `PUT /api/admin/assessments/{id}`, `PATCH /api/admin/assessments/{id}/status`, `POST /api/admin/assessments/templates/{id}/publish`
 
 **Phase dependency:** Phase 2 (US-P8)
 
-**Refinement note:** This story is the content-authoring layer for the growth loop. It must be designed to support both knowledge freshness assessments and skill-verification-backed learning paths, so that the candidate's learning content remains current and tied to verified capability signals. It also depends on the shared AI-generation foundation (`US-AI1`) so challenge, assessment and pathway suggestions are generated from the same governed, auditable service rather than via ad hoc prompt logic in feature-specific code.
+**Refinement note:** This story is the content-authoring and governance layer for the growth loop. It must support both knowledge freshness and skill-verification-backed learning paths by using a shared assessment bank and randomized per-candidate instances. It depends on the shared AI-generation foundation (`US-AI1`) so assessment variants are generated from the same governed, auditable service rather than via ad hoc prompt logic in feature-specific code.
 
 ---
 
-### US-A22 · Manage Career Pathway Library
+### US-A22 · Manage Career Pathway Templates
 **As** an admin  
-**I want** to create and maintain the library of Career Pathways that candidates activate as structured roadmaps  
-**So that** candidates have accurate, market-aligned paths to follow for any target role
+**I want** to create and maintain a shared library of career pathway templates that candidates adapt to their profile  
+**So that** candidates follow market-aligned, role-based roadmaps that reflect their current skills, gaps, and verified evidence
 
 **Acceptance criteria:**
-- Admin can create a career pathway: target role name, required skills[], common certifications[], expected proof types[], market context summary
-- career pathway steps can be reordered, edited, or retired without deleting existing candidate career pathways
-- career pathway status: Draft / Active / Deprecated — candidates cannot activate Deprecated career pathways; existing activations are unaffected
-- Admin can view adoption stats per career pathway: total activations, average progress %, completion rate
-- career pathway changes do not retroactively alter a candidate's active career pathway steps — only new activations use updated content
+- Admin can create a reusable career pathway template: target role name, required skills[], common certifications[], expected proof types[], and market context summary
+- Career pathway templates can be reordered, edited, or retired without deleting existing candidate-specific pathway state
+- Template status: Draft / Active / Deprecated — candidates cannot activate Deprecated templates; existing activations are unaffected
+- Candidate pathways are generated as adaptations of the shared template using their actual profile data, skill verification, and freshness status
+- Admin can view adoption stats per template: total activations, average progress %, completion rate
+- Template changes do not retroactively alter a candidate's active pathway steps — only new activations use updated content
+- The shared template library is the canonical source of truth; candidate pathways are adaptive instances, not duplicate static copies
 
 **Components to Create:**
 - `PathwayLibraryComponent` (`admin/career-pathways/`) — list with adoption stats
@@ -443,7 +447,7 @@ The existing admin shell (`AdminComponent`) is already wired with a sidebar card
 
 **Phase dependency:** Phase 2 (US-P4)
 
-**Refinement note:** This is the routing layer of the growth loop: it should use verified skills, knowledge freshness status, and career-path progress to recommend the highest-value next learning moves, not just display static metrics.
+**Refinement note:** This is the routing layer of the growth loop: it should use verified skills, knowledge freshness status, and career-path progress to adapt a shared template into the highest-value next learning moves, not just display static metrics or duplicate candidate-specific copies.
 
 ---
 
