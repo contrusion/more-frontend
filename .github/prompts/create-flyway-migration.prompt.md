@@ -6,6 +6,11 @@ agent: "agent"
 
 Create a new Flyway migration for: **$ARGUMENTS**
 
+Decision mode (mandatory):
+1. Do not run open-ended discussions.
+2. When a decision is needed, present concise options, reasons for each, and one recommended best action.
+3. Pause for user decision before executing the branch that depends on that choice.
+
 Steps:
 1. List the files in [more-api/src/main/resources/db/migration/](../more-api/src/main/resources/db/migration/) to find the current highest version number `V<n>`.
 2. Create `more-api/src/main/resources/db/migration/V<n+1>__$ARGUMENTS.sql`.

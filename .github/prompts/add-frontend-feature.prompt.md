@@ -8,6 +8,18 @@ Scaffold a new Angular feature at: `more-frontend/src/app/functional-features/$A
 
 Derive the component name from the last path segment in PascalCase (e.g. `job-board` → `JobBoardComponent`).
 
+Decision mode (mandatory):
+1. Do not run open-ended discussions.
+2. When a decision is needed, present concise options, reasons for each, and one recommended best action.
+3. Pause for user decision before executing the branch that depends on that choice.
+
+Scope routing gate (mandatory):
+1. When additional required work is discovered during implementation, classify it before proceeding:
+   - Release-gate work for the current version (belongs in `more-product-engineering-docs/v_*/Release-Gates/`), or
+   - Deferred feature scope for the next version (belongs in `more-product-engineering-docs/v_*/Specs/` as a follow-up story).
+2. Record the routing decision in the work summary.
+3. Do not leave discovered work unclassified.
+
 Create these files:
 
 1. `xxx.component.ts`

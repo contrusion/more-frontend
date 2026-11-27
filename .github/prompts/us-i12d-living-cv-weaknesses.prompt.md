@@ -6,12 +6,24 @@ agent: "agent"
 
 Implement the US-I12d story in the existing candidate Living CV flow.
 
+Decision mode (mandatory):
+1. Do not run open-ended discussions.
+2. When a decision is needed, present concise options, reasons for each, and one recommended best action.
+3. Pause for user decision before executing the branch that depends on that choice.
+
 Scope and working assumptions:
 - The target feature is the candidate-facing Living CV page: `more-frontend/src/app/functional-features/recruitment/candidate/living-cv/`
 - This story is the candidate-only “Weaknesses and focus areas” feature described in `more-product-engineering-docs/v_1.1/Specs/interactions-intelligence-phase-1-spec.md` for US-I12d.
 - Use the existing code structure and UX hierarchy instead of creating a new page or a bespoke design system.
 - Keep the feature private to the candidate and do not expose recruiter-facing or public Living CV content.
 - Prefer deterministic aggregation and matching rules; do not add model-driven gap decisions.
+
+Scope routing gate (mandatory):
+1. If additional required work is discovered while implementing US-I12d, classify it before proceeding:
+  - Release-gate work for the current version (belongs in `more-product-engineering-docs/v_*/Release-Gates/`), or
+  - Deferred feature scope for the next version (belongs in `more-product-engineering-docs/v_*/Specs/` as a follow-up story).
+2. Record the routing decision in the implementation summary.
+3. Do not leave discovered work unclassified.
 
 Primary implementation target:
 - Update the existing `LivingCvComponent` and its template/CSS to add the missing weakness/focus section in the candidate’s Living CV.

@@ -8,6 +8,18 @@ Scaffold a new backend feature module for: **$ARGUMENTS**
 
 Convert the feature name to PascalCase for class names (e.g. `job-listing` → `JobListing`) and to a Java package segment in lowercase without hyphens (e.g. `joblisting`).
 
+Decision mode (mandatory):
+1. Do not run open-ended discussions.
+2. When a decision is needed, present concise options, reasons for each, and one recommended best action.
+3. Pause for user decision before executing the branch that depends on that choice.
+
+Scope routing gate (mandatory):
+1. When additional required work is discovered during implementation, classify it before proceeding:
+   - Release-gate work for the current version (belongs in `more-product-engineering-docs/v_*/Release-Gates/`), or
+   - Deferred feature scope for the next version (belongs in `more-product-engineering-docs/v_*/Specs/` as a follow-up story).
+2. Record the routing decision in the work summary.
+3. Do not leave discovered work unclassified.
+
 Create the following files under `more-api/src/main/java/za/co/contrusion/apis/more/<package>/`:
 
 1. `controllers/XxxController.java`

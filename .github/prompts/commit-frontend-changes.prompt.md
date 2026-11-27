@@ -6,6 +6,11 @@ agent: "agent"
 
 Prepare a frontend commit in `more-frontend` for: **$ARGUMENTS**
 
+Decision mode (mandatory):
+1. Do not run open-ended discussions.
+2. When a decision is needed, present concise options, reasons for each, and one recommended best action.
+3. Pause for user decision before executing the branch that depends on that choice.
+
 Workflow:
 1. Show current frontend working tree summary.
 2. Stage only intended frontend changes while excluding generated artifacts and temporary files.
@@ -32,7 +37,7 @@ Commit message rule:
 - Use format: `feature(US-XXXX): short frontend summary`
 - Example: `feature(US-C1): align opportunity-feed copy and eligibility sections`
 
-If unrelated frontend files are detected, stop and ask whether to split into multiple commits before committing.
+If unrelated frontend files are detected, stop and present split options with reasons and one recommended best action, then wait for user decision before committing.
 Status marker rules (mandatory):
 1. Use symbol-first status markers, not checkbox labels, for story/ticket state:
    - `?` for implemented/completed

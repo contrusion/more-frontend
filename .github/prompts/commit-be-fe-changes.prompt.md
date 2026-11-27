@@ -6,6 +6,11 @@ agent: "agent"
 
 Prepare combined commits for `more-api` and `more-frontend` for: **$ARGUMENTS**
 
+Decision mode (mandatory):
+1. Do not run open-ended discussions.
+2. When a decision is needed, present concise options, reasons for each, and one recommended best action.
+3. Pause for user decision before executing the branch that depends on that choice.
+
 Execution order:
 1. Backend commit flow (run first)
 2. Frontend commit flow (run second)
@@ -14,7 +19,7 @@ Rules:
 - Use non-interactive git commands only.
 - Never include generated artifacts, logs, build outputs, test reports, or temporary files.
 - Show staged file list before each commit.
-- If unrelated changes are detected, stop and ask whether to split commits.
+- If unrelated changes are detected, stop and present split options with reasons and one recommended best action, then wait for user decision.
 
 Backend staging exclusions:
 - `target/**`
