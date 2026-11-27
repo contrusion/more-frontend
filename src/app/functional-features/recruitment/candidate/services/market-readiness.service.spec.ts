@@ -17,6 +17,8 @@ describe('MarketReadinessService', () => {
     nextTierThreshold: 3000,
     pointsToNextTier: 600,
     progressPercentToNextTier: 60,
+    tierPercentile: 82,
+    activeExcellencePercentile: 91,
     roleFitSummary: 'You are close to the next tier if you verify your strongest skill.',
     weakPointExplanation: 'Your weakest signal is experience depth, so focus on one measurable project outcome next.',
     roleFitFallbackUsed: false,

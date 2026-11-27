@@ -12,4 +12,15 @@ import { MarketReadinessNextStep } from '../../models/goal.model';
 })
 export class NextStepsRecommendationComponent {
   @Input({ required: true }) nextSteps: MarketReadinessNextStep[] = [];
+  @Input() tierPercentile = 0;
+  @Input() pointsToNextTier = 0;
+  @Input() nextTierThreshold = 0;
+
+  shouldShowTierNudge(): boolean {
+    return this.tierPercentile >= 90 && this.pointsToNextTier > 0;
+  }
+
+  tierNudgeMessage(): string {
+    return `You need ${this.pointsToNextTier} more points to reach ${this.nextTierThreshold}. Only ${100 - this.tierPercentile}% of your tier are this close.`;
+  }
 }

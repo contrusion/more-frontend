@@ -28,6 +28,17 @@
   font-size: 0.82rem;
 }
 
+.tier-nudge {
+  margin: 0 0 0.75rem;
+  padding: 0.62rem 0.72rem;
+  border-radius: 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--color-success-border) 75%, var(--color-border-subtle));
+  background: color-mix(in srgb, var(--color-success-bg) 72%, var(--color-surface));
+  color: var(--color-success-text);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
 .steps {
   display: grid;
   gap: 0.65rem;

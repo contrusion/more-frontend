@@ -4,6 +4,10 @@
     <span>Highest point impact</span>
   </header>
 
+  @if (shouldShowTierNudge()) {
+    <p class="tier-nudge" role="note">{{ tierNudgeMessage() }}</p>
+  }
+
   @if (nextSteps.length === 0) {
     <p class="empty">No suggestions right now.</p>
   } @else {

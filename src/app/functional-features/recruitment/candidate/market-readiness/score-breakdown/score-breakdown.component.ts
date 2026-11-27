@@ -13,6 +13,9 @@ import { MarketReadinessCategoryBreakdown } from '../../models/goal.model';
 })
 export class ScoreBreakdownComponent {
   @Input({ required: true }) categories: MarketReadinessCategoryBreakdown[] = [];
+  @Input() tier = 'BRONZE';
+  @Input() tierPercentile = 0;
+  @Input() activeExcellencePercentile = 0;
 
   categoryLabel(category: MarketReadinessCategoryBreakdown['category']): string {
     const labels: Record<MarketReadinessCategoryBreakdown['category'], string> = {
@@ -31,5 +34,9 @@ export class ScoreBreakdownComponent {
       return 0;
     }
     return Math.min(100, Math.round((item.earnedPoints / item.maxPoints) * 100));
+  }
+
+  tierLabel(): string {
+    return this.tier.charAt(0) + this.tier.slice(1).toLowerCase();
   }
 }

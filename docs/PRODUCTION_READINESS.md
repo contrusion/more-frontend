@@ -93,6 +93,12 @@ Default severity assignment:
   - Persisted interaction events, ML classification audit entries, and ML review-queue entries now store classification prompt metadata (`prompt_version`, `prompt_persona`) so production triage can tie each decision to the exact taxonomy snapshot/persona that produced it
 
 #### Market Readiness
+- [x] **Candidate percentile standing contract is wired in backend and UI shell**
+  - Backend now persists and recalculates `tierPercentile` and `activeExcellencePercentile` on the applicant record and exposes both fields in the candidate market-readiness payload
+  - Candidate market-readiness page now renders a tier percentile pill and a dedicated "Your Standing" row for base-tier and active-growth percentiles
+  - Contextual next-step nudge is shown when the candidate is in the top 10% of the current tier and still below the next tier threshold
+  - Verification evidence: focused backend suite passed (`27 SUCCESS`) and focused Angular run passed (`23 SUCCESS`) for market-readiness and home specs
+
 - [x] **Weaknesses & focus areas panel is wired to the live candidate evidence contract**
   - The panel reads from the actual Living CV payload and derives risk items from current skill, goal, certification, work-history, and readiness evidence instead of a stale or dead `/interaction-insights` dependency
   - The summary remains deterministic and empty-state safe when the candidate has no valid weak points
@@ -175,6 +181,7 @@ Use this table to capture owner and proof for non-security feature readiness che
 | Interactions timeline resilience on partial data | Frontend feature team (Interactions) | Link to UI regression report and partial-data test evidence | Not Started |
 | Interactions ML fallback behavior | Backend outreach/ML + frontend interactions | Link to fallback-path test results and observability screenshots | Not Started |
 | Market Readiness score freshness and recalc triggers | Frontend candidate experience + backend scoring | Link to functional tests and last-updated field verification evidence | In Progress |
+| Market Readiness percentile standing visibility (US-P11) | Frontend candidate experience + backend scoring | Backend: percentile persistence + scheduled/on-demand recompute and API fields; Frontend: hero percentile pill, standing row, top-10% nudge. Validation: focused backend tests (27 SUCCESS) and Angular specs (23 SUCCESS). | In Progress |
 | Candidate skill verification CTA and verified-only scoring gate | Frontend candidate experience + backend scoring | Link to verify-route test, API verification contract, and verified-skill score regression evidence | In Progress |
 | Applicant growth-loop bridge: goals queue → practice lane → verification | Frontend candidate experience + market-readiness scoring | Link to active-queue CTA, challenges route, and assessment route evidence | Complete |
 | Applicant challenge nudge and challenge-to-tier loop | Frontend candidate experience + market-readiness scoring | Link to applicant home CTA, available challenge list, and points-to-next-tier integration evidence | Complete |

@@ -15,6 +15,7 @@
                 [marketReadinessTier]="data.marketReadinessTier"
                 [isAllStar]="data.isAllStar"
                 [tooltip]="'Your current market readiness tier'" />
+              <span class="readiness-hero__percentile-pill">Top {{ data.tierPercentile }}% in {{ data.marketReadinessTier | titlecase }}</span>
               <div class="readiness-hero__status-metrics">
                 <div>
                   <span>Score</span>
@@ -202,8 +203,16 @@
         </section>
 
         <div class="grid-layout">
-          <app-score-breakdown [categories]="data.categories" />
-          <app-next-steps-recommendation [nextSteps]="data.nextSteps" />
+          <app-score-breakdown
+            [categories]="data.categories"
+            [tier]="data.marketReadinessTier"
+            [tierPercentile]="data.tierPercentile"
+            [activeExcellencePercentile]="data.activeExcellencePercentile" />
+          <app-next-steps-recommendation
+            [nextSteps]="data.nextSteps"
+            [tierPercentile]="data.tierPercentile"
+            [pointsToNextTier]="data.pointsToNextTier"
+            [nextTierThreshold]="data.nextTierThreshold" />
         </div>
 
         <app-points-history [pointsHistory]="data.pointsHistory" />

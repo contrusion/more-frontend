@@ -156,6 +156,8 @@ export interface MarketReadinessBreakdown {
   nextTierThreshold: number;
   pointsToNextTier: number;
   progressPercentToNextTier: number;
+  tierPercentile: number;
+  activeExcellencePercentile: number;
   roleFitSummary: string;
   weakPointExplanation: string;
   roleFitFallbackUsed: boolean;

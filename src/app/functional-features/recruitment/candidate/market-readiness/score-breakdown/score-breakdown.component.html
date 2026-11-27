@@ -4,6 +4,17 @@
     <span>Earned vs max</span>
   </header>
 
+  <article class="standing-row" aria-label="Your standing within current tier">
+    <div class="standing-row__item">
+      <span class="standing-row__label">Tier standing</span>
+      <strong>Top {{ tierPercentile }}% of {{ tierLabel() }}</strong>
+    </div>
+    <div class="standing-row__item">
+      <span class="standing-row__label">Active growth standing</span>
+      <strong>Top {{ activeExcellencePercentile }}% in tier</strong>
+    </div>
+  </article>
+
   <div class="rows">
     @for (item of categories; track item.category) {
       <article class="row">

@@ -90,6 +90,8 @@ describe('Home', () => {
       nextTierThreshold: 100,
       pointsToNextTier: 15,
       progressPercentToNextTier: 85,
+      tierPercentile: 76,
+      activeExcellencePercentile: 83,
       roleFitSummary: 'Strong alignment with your target role.',
       weakPointExplanation: 'Strengthen interview examples for system design.',
       roleFitFallbackUsed: false,
