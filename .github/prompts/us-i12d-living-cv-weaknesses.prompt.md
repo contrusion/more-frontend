@@ -8,7 +8,7 @@ Implement the US-I12d story in the existing candidate Living CV flow.
 
 Scope and working assumptions:
 - The target feature is the candidate-facing Living CV page: `more-frontend/src/app/functional-features/recruitment/candidate/living-cv/`
-- This story is the candidate-only “Weaknesses and focus areas” feature described in `more-frontend/docs/INTERACTIONS_INTELLIGENCE_PHASE_1.md` for US-I12d.
+- This story is the candidate-only “Weaknesses and focus areas” feature described in `more-product-engineering-docs/v_1.1/Specs/interactions-intelligence-phase-1-spec.md` for US-I12d.
 - Use the existing code structure and UX hierarchy instead of creating a new page or a bespoke design system.
 - Keep the feature private to the candidate and do not expose recruiter-facing or public Living CV content.
 - Prefer deterministic aggregation and matching rules; do not add model-driven gap decisions.
@@ -19,7 +19,7 @@ Primary implementation target:
 - Follow the repo guardrails in:
   - `more-frontend/.github/instructions/frontend.instructions.md`
   - `more-frontend/.github/instructions/ux.instructions.md`
-  - `more-frontend/docs/Tech-Debt.md`
+  - `more-product-engineering-docs/Tech-Debt.md`
 
 Implementation requirements:
 
@@ -81,7 +81,7 @@ Target files to inspect and update first:
 - `more-frontend/src/app/functional-features/recruitment/candidate/living-cv/living-cv.component.css`
 - `more-frontend/src/app/functional-features/recruitment/candidate/services/living-cv.service.ts`
 - `more-frontend/src/app/functional-features/recruitment/candidate/models/goal.model.ts`
-- `more-frontend/docs/INTERACTIONS_INTELLIGENCE_PHASE_1.md` (source-of-truth story context)
+- `more-product-engineering-docs/v_1.1/Specs/interactions-intelligence-phase-1-spec.md` (source-of-truth story context)
 
 Deliverables:
 - A working implementation of the US-I12d feature in the existing Living CV experience.

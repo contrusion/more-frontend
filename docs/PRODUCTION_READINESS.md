@@ -168,7 +168,7 @@ Use this table to capture owner and proof for non-security feature readiness che
 | Take note candidate reply draft flow (US-I13 slice: dispatcher + review/edit + mailto/copy fallback) | Frontend interactions candidate experience | Implemented in `interactions.component.ts`/`.html` with adapter service `note-action-client.service.ts`; spec coverage added in `interactions.component.spec.ts` for dispatch, supported/unsupported action routing, and copy-draft fallback. | Complete |
 | Structured outbound-email generation contract (US-ML17) | Backend ML + frontend interactions | `MlGenerationResult` now carries reviewable `subject`/`body` fields, outbound-email prompt rules require safe professional email output, and the parser rejects invalid payloads with deterministic fallback while keeping `reviewRequired` enforcement. Validation: focused backend ML test passed (`TOTAL: 6 SUCCESS` in `LocalLlamaGenerationServiceTest`). | Complete |
 | Career-pathway template governance and public library moderation (US-ML16) | Backend market-readiness + candidate experience + admin governance | The public candidate library is live at `/career-development/pathways`, the template subscription toggle is wired to the real API contract (`PATCH /api/pathway-library/templates/{id}/subscription?subscribed=true`), and the admin moderation APIs remain in place for status/visibility controls. Focused frontend verification passed in the Angular service spec, and the backend template service test suite remains green. | Complete |
-| Recruiter job-spec upload to draft job ad form (US-P13) | Frontend recruiter experience + backend job-spec analysis | Implemented in `job-ad-form.component.ts`/`.html` and `job-ad.service.ts`, with the recruiter endpoint in `JobAdvertisementController` using the existing `JobSpecDocumentParser`, `JobSpecGroundingService`, and extraction pipeline. The draft is reviewable/editable before save; browser-run release verification remains pending because the local npm task is currently blocked by the PowerShell execution policy in this environment. | In Progress |
+| Recruiter job-spec upload to draft job ad form (US-P13) | Frontend recruiter experience + backend job-spec analysis | Implemented in `job-ad-form.component.ts`/`.html` and `job-ad.service.ts`, with the recruiter endpoint in `JobAdvertisementController` using the existing `JobSpecDocumentParser`, `JobSpecGroundingService`, and extraction pipeline. The draft is reviewable/editable before save, and non-job-spec uploads now return a clear `JOB_SPEC_DOCUMENT_ERROR` response instead of a generic failure. Verification evidence: focused backend suite passed (`TOTAL: 12 SUCCESS`) for `JobAdvertisementControllerTest`, `CandidateCvSkillSeedControllerTest`, `CandidateCvSkillSeedingServiceTest`, `SkillModerationControllerTest`, and `CandidateSkillControllerTest`; browser-run release verification remains pending because the local npm task is currently blocked by the PowerShell execution policy in this environment. | In Progress |
 | Scanned job-spec skill seeding to skills master data (US-R7) | Backend job-spec analysis + recruitment master-data | Backend now enforces seeded-skill lifecycle governance: new skills are saved as `DRAFT`, admin moderation APIs support accept/reject-delete (`/api/admin/skills/drafts`, `/{skillId}/accept`, `/{skillId}/reject`), and recruiter/candidate catalog APIs expose visible draft+accepted options (`/api/job-advertisements/available-skills`, `/api/candidates/skills/catalog`). Source-path audit: supported for interactions role-fit analysis, candidate standalone/living-CV role-fit scans, recruiter job-ad job-spec upload, and candidate CV upload via `POST /api/candidates/skills/catalog/seed-from-cv` (new backend parsing/seeding path aligned to US-P12). Verification: focused backend tests pass for `CandidateCvSkillSeedingServiceTest`, `CandidateCvSkillSeedControllerTest`, `SkillModerationControllerTest`, `CandidateSkillControllerTest`, and `JobAdvertisementControllerTest` (11 passed, 0 failed via focused run). | In Progress |
 | Take note candidate calendar flow (US-I14 slice: `.ics` event generation for interview and assessment slots) | Frontend interactions candidate experience | Deferred from the current v1 scope. The current implementation keeps the flow to user-owned reply drafting and does not add calendar generation or assessment-slot prompts. Any future calendar capability must be behind explicit consent and a provider/security review. | Not Started |
 | Admin-managed extraction prompts, categories, and publish/restart behavior | Backend ML + admin experience + operations | Link to role-authorization, configuration validation/publish, schema/grounding parity, and admin UI test evidence | In Progress |
@@ -263,6 +263,44 @@ Status values: Not Started, In Progress, Blocked, Complete.
   - Add explicit back-pressure and capacity testing so Gmail sync does not overload the inference service during large inbox scans
   - Revisit request timeout, worker count, and model sizing together; these should be treated as one production tuning exercise, not independent tweaks
   - This is the production-readiness gate for local-path trust; broader accuracy validation remains in the separate rule-based comparison work under US-ML1A
+
+### AI Prompt And Context Engineering Release Gates
+
+Use this section for production gating of AI behavior across Interactions, Recruitment/Job-Spec, Market Readiness, and Living CV. Implementation stories stay in ML phase documents.
+
+- [ ] **Prompt and context version traceability is complete (Blocker)**
+  - Every persisted model decision includes prompt version, context-pack version (or equivalent context metadata), model identifier, and timestamp
+  - Unknown/review cases preserve raw label output and mapped canonical outcome for forensic triage
+
+- [ ] **Benchmark gates are defined and enforced before promotion (Blocker)**
+  - Module-specific gold sets exist for interactions classification, job-spec extraction, market-readiness guidance, and living-cv explanation
+  - Release promotion includes a benchmark comparison against the current production baseline; regressions on protected slices block release
+
+- [ ] **Fallback and recovery behavior is verified in production-like tests (Blocker)**
+  - Classifier timeout/malformed output paths apply deterministic fallback without data corruption
+  - Guidance generation failure paths return safe deterministic text and clearly mark fallback usage
+  - Review-required paths remain non-blocking for end-user workflows while preserving auditability
+
+- [ ] **Privacy and retention controls are verified for prompt/context pipelines (Blocker)**
+  - Prompt/context payloads sent to model providers exclude unnecessary personal data and secrets
+  - Stored data follows retention policy; sensitive raw content is not retained outside approved policy
+  - Training/evaluation datasets use approved, governed, and appropriately sanitized records
+
+- [ ] **Operational SLOs and alerting exist for AI-assisted flows (Warning until SLOs are ratified)**
+  - Latency/error-rate SLOs are defined per critical AI endpoint and monitored
+  - Alerts route to accountable owners with documented runbooks
+  - Capacity tests confirm sync and analysis workloads remain stable under expected concurrency
+
+#### AI Release Evidence Tracker
+
+| AI Readiness Check | Owner | Proof Artifact | Status |
+|---|---|---|---|
+| Prompt/context version traceability for all persisted AI decisions | Backend ML + interactions | Link to DB/API evidence and trace query results for sampled records | Not Started |
+| Interactions classifier benchmark and ambiguity-slice regression guard | Backend ML + QA automation | Link to benchmark report, disagreement analysis, and approval note | Not Started |
+| Job-spec extraction grounding reliability and unsupported-claim rejection checks | Backend ML + recruiter experience + QA automation | Link to extraction benchmark, grounding-failure report, and redaction test evidence | Not Started |
+| Market-readiness guidance consistency with deterministic score and fallback transparency | Backend ML + candidate experience + QA automation | Link to consistency suite, fallback rendering evidence, and API response audit | Not Started |
+| Living-cv deterministic-signal integrity with controlled AI narrative | Candidate experience + backend ML | Link to deterministic-vs-generated comparison tests and unsupported-claim rejection report | Not Started |
+| AI operational SLO dashboard, alert routes, and incident runbook validation | SRE/observability + backend ML | Link to dashboard snapshots, alert simulation, and runbook drill output | Not Started |
 
 ### Password Policies
 - [ ] **Review and enforce password complexity requirements**

@@ -19,6 +19,16 @@ This phase focuses on:
 - rollback readiness if the inhouse model regresses
 - a clear promotion path before any retirement of Llama
 
+## Planning Standard For Real Users
+
+This phase is planned for real-user production conditions, not lab-only validation.
+
+Planning and design quality rules:
+- user stories in this document must describe product capability that results in user-visible value or model-governance value that product teams can own
+- operational hardening, release gates, QA verification, SLO checks, and sign-off criteria must live in `docs/PRODUCTION_READINESS.md`
+- each ML user story must include deterministic safety behavior when model output is missing, malformed, uncertain, or contradictory
+- each ML user story must define evidence expectations (what metric, where measured, and what blocks promotion)
+
 ## Phase Dependencies
 
 **Prerequisites from Phase 1:**
@@ -57,6 +67,21 @@ Phase 2 does not replace the Phase 1 contract. It extends it. The inhouse model 
 | 4 | Capture disagreements in a review queue |
 | 5 | Add benchmark reports and promotion criteria |
 | 6 | Define rollback and retirement rules for Llama |
+
+## Story Allocation Matrix (ML vs Production Readiness)
+
+Use this split to avoid mixing feature design with release governance:
+
+| Belongs in this document (ML Phase stories) | Belongs in `docs/PRODUCTION_READINESS.md` (release gates) |
+|---|---|
+| New model capabilities, prompt/context engineering behavior, taxonomy behavior, retrieval behavior, fallback behavior by use case | Benchmark pass/fail thresholds per environment, sign-off blockers, runbook checks, incident response, SLO/SLA gates |
+| Candidate/recruiter/admin functional outcomes that require backend/frontend implementation work | Evidence retention, CI gate requirements, release promotion/rollback checklists |
+| Contract changes for request/response payloads, model routing logic, and review workflows | Security/privacy verification for production deployment, observability dashboard minimums, production smoke requirements |
+| Evaluation workflow features (for example disagreement capture, curation workflow, benchmark generation APIs) | Release decision policy (go/no-go), risk acceptance records, environment-specific hardening verification |
+
+Planning rule:
+- if the item changes system behavior or data contracts, keep it as a user story here
+- if the item verifies release safety/quality of existing behavior, track it in production readiness
 
 ## Phase Goal
 
@@ -99,6 +124,11 @@ The inhouse model should eventually become the primary production model only aft
 | Benchmark reports and promotion checks are produced for each release | US-ML18: Benchmark Reports Exist For Each Release; US-ML19: Routing Uses Confidence Thresholds; US-ML20: Clear Promotion Checklist Exists Before Cutover |
 | Cutover, rollback, and retirement rules are defined for Llama | US-ML21: Cutover Criteria Are Defined Before Retirement; US-ML22: Rollback Path Exists Back To Llama; US-ML23: Latency And Error Rate Are Tracked For Both Models; US-ML24: Training Pipeline Is Repeatable; US-ML25: Llama Remains Fallback Until Confidence Is High |
 | Admins can add event labels from the UI without a code change or deployment | US-ML26: New Event Labels Need No Code Change |
+| Interactions classification uses retrieval-ready thread context and review-backed few-shot examples | US-ML27: Thread Context Pack Improves Interaction Classification; US-ML28: Reviewed Cases Power Controlled Few-Shot Prompting |
+| Job-spec extraction uses governed retrieval context before final grounding decisions | US-ML29: Job-Spec Context Retrieval Improves Skill And Requirement Resolution |
+| Market-readiness guidance generation is context-rich but deterministic-score aligned | US-ML30: Market-Readiness Guidance Uses Structured Context Windows |
+| Living-CV guidance remains deterministic-first with model-only explanation layer | US-ML31: Living-CV Uses Deterministic Signals With Controlled AI Narrative |
+| Prompt/context improvements are benchmarked by use-case-specific gold sets | US-ML32: Module Gold Sets Govern Prompt And Context Changes |
 
 ## User Stories
 
@@ -305,6 +335,155 @@ US-ML11 (Phase 1) made the prompt and label list admin-managed master data. A la
 - The chosen option and the reasons for it are recorded in this document before implementation starts
 - Tests cover storing, reading, filtering and analytics for a label that has no enum constant
 - The "Needs code change" feedback from US-ML11 is removed or limited to the labels that still need code
+
+### Epic: Prompt And Context Engineering For Real-User Quality
+
+#### US-ML27: Thread Context Pack Improves Interaction Classification
+
+Status: Proposed
+
+**As a** candidate or recruiter user  
+**I want** interaction classification to use richer thread context  
+**So that** short or ambiguous replies are classified reliably
+
+**Acceptance Criteria:**
+- The classifier input includes a bounded thread context pack (latest message, previous message, role markers, and recent thread intent history)
+- Context pack construction is deterministic and size-limited to avoid prompt overflow and latency spikes
+- Classification quality improves on the interactions gold set versus the previous prompt/context baseline
+- If context retrieval fails, the classifier falls back to the minimal safe context format without breaking sync
+
+#### US-ML28: Reviewed Cases Power Controlled Few-Shot Prompting
+
+Status: Proposed
+
+**As an** ML operator  
+**I want** approved reviewed cases to be selectable as few-shot examples  
+**So that** prompt guidance improves without using mailbox-specific private content
+
+**Acceptance Criteria:**
+- Few-shot examples come only from curated and approved synthetic or sanitized examples
+- Example packs are versioned and tied to a prompt version for traceability
+- The runtime can enable/disable few-shot packs per persona without deployment
+- Any few-shot pack can be rolled back independently from taxonomy changes
+
+#### US-ML29: Job-Spec Context Retrieval Improves Skill And Requirement Resolution
+
+Status: Proposed
+
+**As a** recruiter user  
+**I want** job-spec analysis to resolve skills and requirements using governed context retrieval  
+**So that** extracted requirements are more complete and less ambiguous
+
+**Acceptance Criteria:**
+- Extraction receives a bounded retrieval context built from enabled categories, label metadata, and approved synonym dictionaries
+- Grounding still enforces evidence coverage and rejects unsupported claims
+- Requirement resolution quality improves on the job-spec benchmark set without increased hallucination rate
+- Retrieval configuration is versioned and auditable per analysis run
+
+#### US-ML30: Market-Readiness Guidance Uses Structured Context Windows
+
+Status: Proposed
+
+**As a** candidate  
+**I want** guidance summaries to use my latest verified readiness evidence  
+**So that** advice is personalized and consistent with my score
+
+**Acceptance Criteria:**
+- Guidance generation consumes a structured context window (latest score breakdown, weakest dimensions, and highest-impact next step)
+- Generated guidance must not contradict deterministic score/tier and category points
+- The response records whether it used generated output or deterministic fallback
+- Prompt/context changes are benchmarked before promotion
+
+#### US-ML31: Living-CV Uses Deterministic Signals With Controlled AI Narrative
+
+Status: Proposed
+
+**As a** candidate  
+**I want** Living-CV insights to stay factual while still getting readable guidance  
+**So that** I receive clear advice without fabricated claims
+
+**Acceptance Criteria:**
+- Weakness/focus determination remains deterministic and source-of-truth driven
+- AI output is limited to explanation and coaching language over deterministic signals
+- Any statement that cannot be tied to deterministic evidence is rejected or rewritten by fallback
+- UI indicates when explanation text is generated vs deterministic fallback
+
+#### US-ML32: Module Gold Sets Govern Prompt And Context Changes
+
+Status: Proposed
+
+**As an** ML owner  
+**I want** every major prompt/context change to be evaluated on module-specific gold sets  
+**So that** improvements are measurable and regressions are caught before release
+
+**Acceptance Criteria:**
+- Gold sets exist for interactions classification, job-spec extraction, market-readiness guidance, and living-cv explanation
+- Each benchmark run records prompt version, context-pack version, model version, and environment
+- Promotion requires no critical regressions on protected slices of the gold sets
+- Benchmark artifacts are retained and linked from release evidence
+
+### Epic: RAG-Enabled Retrieval (Planned After V1)
+
+#### US-ML33: Embedding Retrieval Index For High-Ambiguity Language
+
+Status: Proposed
+
+**As an** ML owner  
+**I want** a governed embedding index for high-ambiguity recruiter and job-spec language  
+**So that** semantically similar skills and phrases can be retrieved when lexical matching is insufficient
+
+**Acceptance Criteria:**
+- The retrieval index is scoped to approved corpora only (taxonomy labels, synonym dictionaries, approved benchmark snippets, and sanitized reviewed examples)
+- Retrieval is bounded (top-k, max token budget, freshness/version metadata) and does not bypass grounding rules
+- Benchmark slices that are known lexical failures improve without increasing unsupported-claim rate
+- Retrieval index build/version history is auditable and rollback-capable
+
+#### US-ML34: Hybrid Retrieval Router (Lexical-First, Vector-When-Needed)
+
+Status: Proposed
+
+**As a** system operator  
+**I want** retrieval to use lexical context by default and vector retrieval only for ambiguous cases  
+**So that** latency and operational cost remain controlled while improving semantic recall
+
+**Acceptance Criteria:**
+- Runtime retrieval strategy is configurable per use case (interactions, job-spec, market-readiness guidance)
+- Requests carry retrieval strategy metadata for traceability and benchmark attribution
+- If vector retrieval is unavailable, the system degrades safely to lexical retrieval plus deterministic fallback behavior
+- Production thresholds define when vector retrieval is allowed and when it must be disabled automatically
+
+## Phase 2 Completion Matrix
+
+Release planning note:
+- release separation is managed through versioned spec folders under `docs/specs/` (for example `v_1.1`, `v_1.2`)
+- this matrix tracks story status for the current spec file only; release-to-release differences are handled by each release folder's own copy
+
+| Story | Scope | Status |
+|---|---|---|
+| US-ML11 | Inhouse model uses canonical Phase 1 input contract | Proposed |
+| US-ML12 | Strict JSON output contract | Proposed |
+| US-ML13 | ML package boundary enforcement | Proposed |
+| US-ML14 | Approved-label training inputs | Proposed |
+| US-ML15 | Confidence scoring and thresholded routing | Proposed |
+| US-ML16 | Shadow-mode side-by-side execution | Proposed |
+| US-ML17A | Disagreement queue and replay path | Proposed |
+| US-ML18 | Release benchmark report generation | Proposed |
+| US-ML19 | Configurable confidence-based routing | Proposed |
+| US-ML20 | Promotion checklist before cutover | Proposed |
+| US-ML21 | Measurable cutover criteria | Proposed |
+| US-ML22 | Rollback to Llama without code surgery | Proposed |
+| US-ML23 | Dual-model latency/error telemetry | Proposed |
+| US-ML24 | Repeatable training pipeline | Proposed |
+| US-ML25 | Llama fallback retained until proven confidence | Proposed |
+| US-ML26 | Taxonomy extension without deployment | Proposed |
+| US-ML27 | Thread context pack for interactions classification | Proposed |
+| US-ML28 | Controlled few-shot packs from reviewed examples | Proposed |
+| US-ML29 | Job-spec context retrieval using governed lexical sources | Proposed |
+| US-ML30 | Structured context windows for readiness guidance | Proposed |
+| US-ML31 | Deterministic-first living-cv with controlled AI narrative | Proposed |
+| US-ML32 | Module gold sets for prompt/context changes | Proposed |
+| US-ML33 | Embedding retrieval index for semantic recall (RAG) | Proposed |
+| US-ML34 | Hybrid retrieval router (lexical-first, vector-when-needed) | Proposed |
 
 ## Operating Principles
 

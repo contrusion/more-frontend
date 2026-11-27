@@ -88,6 +88,9 @@ The work is now split into two clear streams:
 1. Core ML extraction boundary (done and validated)
 2. Confidence, review, audit, and admin monitoring layer (execution gating, queueing, audit logging, and operational visibility are live; Phase 2 model comparison remains the follow-on work)
 
+Planning split for production-standard execution:
+3. Production-readiness gates (SLOs, QA release evidence, go-live blockers, and sign-off checks) are tracked in `docs/PRODUCTION_READINESS.md` and should not be duplicated as implementation stories in ML phase documents
+
 ## Privacy And Ingestion Policy
 
 - Default lookback window: the system scans only the last 6 months of mailbox activity unless the user explicitly provides a recruiter email address or domain.

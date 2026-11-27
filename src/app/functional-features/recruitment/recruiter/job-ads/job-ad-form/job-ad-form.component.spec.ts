@@ -11,7 +11,10 @@ describe('JobAdFormComponent', () => {
 
   beforeEach(async () => {
     jobAdService = jasmine.createSpyObj('JobAdService', ['getAvailableSkills', 'getAvailableBenefits', 'uploadJobSpec', 'create', 'update']);
-    jobAdService.getAvailableSkills.and.returnValue(of([]));
+    jobAdService.getAvailableSkills.and.returnValue(of([
+      { id: 'java', name: 'Java' },
+      { id: 'spring', name: 'Spring Boot' },
+    ] as any));
     jobAdService.getAvailableBenefits.and.returnValue(of([]));
     jobAdService.uploadJobSpec.and.returnValue(of({
       facts: [
@@ -33,10 +36,6 @@ describe('JobAdFormComponent', () => {
 
     fixture = TestBed.createComponent(JobAdFormComponent);
     component = fixture.componentInstance;
-    component.availableSkills.set([
-      { id: 'java', name: 'Java' },
-      { id: 'spring', name: 'Spring Boot' },
-    ] as any);
     fixture.detectChanges();
   });
 
